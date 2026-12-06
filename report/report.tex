@@ -83,8 +83,10 @@ A field is smooth by construction and needs no bookkeeping under densification. 
 skinning, learned instead of painted.
 
 \subsection{C3: image-free regularisation at unseen poses}
-The photometric loss constrains only the training poses. We sample $\tilde\theta$ from an AMASS bank (CMU), disjoint
-from the test motions (ACCAD, BMLmovi), deform the canonical Gaussians (no rendering), and penalise
+The photometric loss constrains only the training poses. We sample $\tilde\theta$ from a motion prior: the SMPLify
+8-component Gaussian mixture over body pose, fitted on CMU motion capture~\cite{bogo2016smplify}. The regulariser draws
+only from components $\{0,1,2,5,6,7\}$ (87\% of the mass); all test motions come from the held-out components $\{3,4\}$.
+We deform the canonical Gaussians (no rendering) and penalise
 \begin{align*}
 \mathcal L_\mathrm{iso}&=\tfrac1{|E|}\textstyle\sum_{(i,k)\in E}\rho\!\left(\frac{\|\mu_i'-\mu_k'\|-\|\mu_i-\mu_k\|}{\|\mu_i-\mu_k\|}\right),\\
 \mathcal L_\mathrm{vol}&=\tfrac1N\textstyle\sum_i\big(\log|\det M_i^\beta(\tilde\theta)|\big)^2,
@@ -100,12 +102,16 @@ $\lambda_\mathrm{iso}=\TODO{0.1}$ and $\lambda_\mathrm{vol}=\TODO{0.01}$ fixed o
 E1: ZJU-MoCap novel view (GauHuman split: train view 4, frames 0--495/5; test 22 views $\times$ 17 frames).
 E2: People-Snapshot novel pose (3DGS-Avatar split).
 E3: ZJU novel pose (frames after the training range; our extension, labelled as such).
-E4: synthetic textured SMPL driven by AMASS with 3D GT (Chamfer overall and within 10\,cm of joints).
-E5: held-out AMASS motions: neighbour drift ($k{=}16$; training uses $k{=}8$), per-part volume ratio, hole rate.
+E4: three synthetic textured SMPL subjects (random shapes, SMPL pose correctives) with 3D GT: trained on one
+monocular camera, tested on held-out motions from 8 orbit views (PSNR; Chamfer overall and within 10\,cm of joints).
+E5: held-out motions (keyposes from the held-out mixture components, joined by per-joint slerp): neighbour drift
+($k{=}16$; training uses $k{=}8$), per-part volume ratio, hole rate.
+\textbf{Motion data.} AMASS was not available in time, so the mixture-component split replaces the planned AMASS
+subset split. The components overlap in pose space, so this separation is weaker than disjoint datasets.
 E6: twist and bend sweeps.
 \textbf{Fairness.} Drift is related to $\mathcal L_\mathrm{iso}$, so we evaluate it on disjoint motions with a different
 $k$, and lead with metrics never used in training (GT Chamfer, PSNR, hole rate).
-\textbf{Compute.} One Kaggle T4 (16\,GB). \TODO{total GPU-h, peak VRAM from T3}.
+\textbf{Compute.} One RTX 4060 Ti (16\,GB) on the lab server; the notebook also runs on a Kaggle T4. \TODO{total GPU-h, peak VRAM from T3}.
 
 \section{Results}
 \TODO{\texttt{results/tables.tex} T1/T2 and Fig.~twist}.
