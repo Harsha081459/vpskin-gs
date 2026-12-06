@@ -173,6 +173,7 @@ def main():
     t1 = [("ZJU-NV PSNR↑", "zju", "test_psnr", 2), ("SSIM↑", "zju", "test_ssim", 4), ("LPIPS*↓", "zju", "test_lpips_x1000", 2),
           ("ZJU-NP PSNR↑", "zju", "np_psnr", 2), ("LPIPS*↓", "zju", "np_lpips_x1000", 2),
           ("PS-NP PSNR↑", "ps", "test_psnr", 2), ("LPIPS*↓", "ps", "test_lpips_x1000", 2),
+          ("PS-ref PSNR↑", "psr", "test_psnr", 2), ("SSIM↑", "psr", "test_ssim", 4), ("LPIPS*↓", "psr", "test_lpips_x1000", 2),
           ("Syn PSNR↑", "synthetic", "test_psnr", 2), ("LPIPS*↓", "synthetic", "test_lpips_x1000", 2)]
     t2 = [("Tear↓", None, "E5_tear", 4), ("Drift med↓", None, "E5_drift_median", 4),
           ("|1−V|↓", None, "E5_vol_dev", 4), ("Hole↓", None, "E5_hole", 4),

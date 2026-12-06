@@ -44,6 +44,9 @@ DATASETS = {
             "novel_pose_split": "configs/splits/zju_{s}_novelpose.json", "gt": False},
     "ps": {"subjects": ["male-3-casual", "male-4-casual", "female-3-casual", "female-4-casual"],
            "src": "data/people_snapshot/{s}", "iters": 2000, "novel_pose_split": None, "gt": False},
+    # same subjects and split, Anim-NeRF-refined SMPL fits (the poses 3DGS-Avatar's published table uses)
+    "psr": {"subjects": ["male-3-casual", "male-4-casual", "female-3-casual", "female-4-casual"],
+            "src": "data/people_snapshot_refined/{s}", "iters": 2000, "novel_pose_split": None, "gt": False},
     "synthetic": {"subjects": ["subj0"], "src": "data/synthetic/{s}", "iters": 1200,
                   "novel_pose_split": None, "gt": True},
 }
