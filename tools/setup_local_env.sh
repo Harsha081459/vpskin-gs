@@ -13,14 +13,22 @@ if [ ! -x "$MM" ]; then
 fi
 export MAMBA_ROOT_PREFIX="$HOME/.micromamba"
 
+# Old system compilers (e.g. RHEL 8: gcc 8.5) are shaky with torch 2.1's C++17 headers: use conda's gcc 11.
+GCC_MAJOR=$(gcc -dumpversion 2>/dev/null | cut -d. -f1 || echo 0)
+EXTRA_PKGS=""
+[ "${GCC_MAJOR:-0}" -lt 9 ] && EXTRA_PKGS="gcc_linux-64=11 gxx_linux-64=11"
 if [ ! -d "$PREFIX" ]; then
   "$MM" create -y -p "$PREFIX" -c pytorch -c nvidia -c conda-forge \
     python=3.10 pytorch=2.1.2 torchvision=0.16.2 pytorch-cuda=12.1 \
-    cuda-nvcc=12.1 cuda-cudart-dev=12.1 cuda-libraries-dev=12.1 "mkl<2024.1" ninja
+    cuda-nvcc=12.1 cuda-cudart-dev=12.1 cuda-libraries-dev=12.1 "mkl<2024.1" ninja $EXTRA_PKGS
 fi
 PY="$PREFIX/bin/python"
 export CUDA_HOME="$PREFIX"
 export PATH="$PREFIX/bin:$PATH"
+if [ -x "$PREFIX/bin/x86_64-conda-linux-gnu-g++" ]; then
+  export CC="$PREFIX/bin/x86_64-conda-linux-gnu-gcc" CXX="$PREFIX/bin/x86_64-conda-linux-gnu-g++"
+  export NVCC_PREPEND_FLAGS="-ccbin $CXX"
+fi
 export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-7.5;8.9}"   # T4 (Kaggle) + RTX 40xx
 # conda CUDA keeps cub / thrust / libcu++ (CCCL) under targets/: make them visible to nvcc
 export CPATH="$PREFIX/targets/x86_64-linux/include/cccl:$PREFIX/targets/x86_64-linux/include${CPATH:+:$CPATH}"
