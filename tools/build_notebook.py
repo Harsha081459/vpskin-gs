@@ -17,7 +17,10 @@ def code(s):
 md(r"""
 # VP-Skin: reproducible Kaggle notebook (AID 836, Problem Statement 2)
 **Baseline:** GauHuman (CVPR'24) @ `732ec0d`. **Ours:** volume-preserving rigid skinning (DQS for means *and*
-covariances), a learned LBS↔DQS blend field, and image-free isometry/volume regularisation at unseen AMASS poses.
+covariances), a learned LBS↔DQS blend field, and image-free isometry/volume regularisation at poses from a motion prior.
+
+**Reported results** (`results/synthetic_gmm/`) use `POSE_SOURCE = "gmm"`, `MODE = "synthetic"`, 3 subjects,
+seeds 0 (all variants) and 0–2 (B0, A6). Same pipeline as `tools/ps2_server.sh`.
 
 **Accelerator:** GPU T4 ×1 (16 GB). Every train/render/eval step appends peak VRAM, wall-clock and GPU-hours to
 `results/runs.csv`.
@@ -27,8 +30,8 @@ downloads (see README):
 
 | Kaggle dataset | Contents | Needed for |
 |---|---|---|
-| `smpl-models` | `basicModel_neutral_lbs_10_207_0_v1.0.0.pkl` (from SMPLify) | everything |
-| `amass-npz` | AMASS SMPL-H npz folders `CMU/`, `ACCAD/`, `BMLmovi/` | regulariser + unseen motions |
+| `smpl-models` | `basicModel_neutral_lbs_10_207_0_v1.0.0.pkl` (or `SMPL_NEUTRAL.pkl`) **and** `gmm_08.pkl` (both from SMPLify) | everything |
+| `amass-npz` (optional) | AMASS SMPL-H npz folders `CMU/`, `ACCAD/`, `BMLmovi/` | `POSE_SOURCE = "amass"` only |
 | `zju-mocap-refine` | `my_377 … my_394` (Instant-NVR release) | E1, E3 |
 | `people-snapshot` | raw `male-3-casual/ …` folders | E2 |
 | `vpskin-wheels` (optional) | CUDA wheels exported by a previous run | fast install |
@@ -41,7 +44,8 @@ SEEDS    = [0]          # main table; use [0, 1, 2] for the B0-vs-A6 seed study
 REPO_URL = "https://github.com/Harsha081459/vpskin-gs.git"
 BRANCH   = "vpskin"
 INPUT, WORK = "/kaggle/input", "/kaggle/working"
-USE_FAKE_AMASS = False  # smoke test without AMASS only. NEVER for reported results.
+POSE_SOURCE = "gmm"     # gmm (SMPLify prior, as reported) | amass | fake (smoke test only, never reported)
+SUBJECTS = ["subj0", "subj1", "subj2"]
 """)
 code(r"""
 import subprocess, sys, os, glob, torch
@@ -75,16 +79,24 @@ smpl_src = (glob.glob(f"{INPUT}/smpl-models/**/basicModel_neutral*.pkl", recursi
             glob.glob(f"{INPUT}/smpl-models/**/SMPL_NEUTRAL.pkl", recursive=True))[0]
 !python tools/clean_smpl.py "{smpl_src}" assets/SMPL_NEUTRAL.pkl
 
-if USE_FAKE_AMASS:   # smoke test only
-    from tests.test_data_pipeline import fake_amass
-    fake_amass(f"{WORK}/fake_amass", ["CMU", "ACCAD", "BMLmovi"]); amass_root = f"{WORK}/fake_amass"
-else:
-    amass_root = glob.glob(f"{INPUT}/amass-npz*")[0]
-if not os.path.exists("data/amass/pose_bank_reg.npy"):
-    !python tools/make_pose_bank.py --amass_root "{amass_root}" --out data/amass
+POSES = "data/poses"
+if not os.path.exists(f"{POSES}/pose_bank_reg.npy"):
+    if POSE_SOURCE == "gmm":
+        gmm = glob.glob(f"{INPUT}/smpl-models/**/gmm_08.pkl", recursive=True)[0]
+        !python tools/make_gmm_motions.py --gmm "{gmm}" --out {POSES}
+    else:
+        if POSE_SOURCE == "fake":   # smoke test only
+            from tests.test_data_pipeline import fake_amass
+            fake_amass(f"{WORK}/fake_amass", ["CMU", "ACCAD", "BMLmovi"]); amass_root = f"{WORK}/fake_amass"
+        else:
+            amass_root = glob.glob(f"{INPUT}/amass-npz*")[0]
+        !python tools/make_pose_bank.py --amass_root "{amass_root}" --out {POSES}
+P = f"--pose_bank {POSES}/pose_bank_reg.npy --motions {POSES}/test_motions.npz"
 
-if MODE in ("smoke", "synthetic", "all") and not os.path.exists("data/synthetic/subj0/split.json"):
-    !python tools/make_synthetic.py --smpl assets/SMPL_NEUTRAL.pkl --motions data/amass --out data/synthetic/subj0 --res 512
+if MODE in ("smoke", "synthetic", "all"):
+    for i, subj in enumerate(SUBJECTS):
+        if not os.path.exists(f"data/synthetic/{subj}/split_val.json"):
+            !python tools/make_synthetic.py --smpl assets/SMPL_NEUTRAL.pkl --motions {POSES} --out data/synthetic/{subj} --seed {i}
 
 if MODE in ("zju", "all"):
     !ln -sfn {INPUT}/zju-mocap-refine data/zju_mocap_refine
@@ -102,16 +114,19 @@ code(r"""
 md(r"""
 ## Experiments
 `tools/run_experiments.py` runs every (variant, subject, seed): train → render (E1/E2/E4 image metrics) →
-novel-pose render (E3) → `eval_motion` (E4 geometry, E5 unseen AMASS motions, E6 twist/bend). Steps that already
+novel-pose render (E3) → `eval_motion` (E4 geometry, E5 held-out motions, E6 twist/bend). Steps that already
 finished are skipped, so you can re-run after a session timeout.
 """)
 code(r"""
 v = " ".join(VARIANTS); s = " ".join(map(str, SEEDS))
 if MODE == "smoke":
-    !python tools/run_experiments.py --datasets synthetic --variants B0 A6 --iters 300
+    !python tools/run_experiments.py --datasets synthetic --subjects subj0 --variants B0 A6 --iters 300 {P}
 else:
-    ds = {"synthetic": "synthetic", "zju": "zju", "ps": "ps", "all": "synthetic zju ps"}[MODE]
-    !python tools/run_experiments.py --datasets {ds} --variants {v} --seeds {s}
+    subs = " ".join(SUBJECTS)
+    if MODE in ("synthetic", "all"):
+        !python tools/run_experiments.py --datasets synthetic --subjects {subs} --variants {v} --seeds {s} {P}
+    for ds in {"zju": ["zju"], "ps": ["ps"], "all": ["zju", "ps"]}.get(MODE, []):
+        !python tools/run_experiments.py --datasets {ds} --variants {v} --seeds {s} {P}
 """)
 code(r"""
 !python tools/aggregate.py

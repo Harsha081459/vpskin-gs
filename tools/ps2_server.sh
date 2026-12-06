@@ -12,7 +12,7 @@ ROOT="$HOME/ps2_vpskin"
 REPO="$ROOT/vpskin-gs"
 LOG="$ROOT/logs"
 SUM="$LOG/PS2_SUMMARY.md"
-HPS="$HOME/ps1_3dcv/repos/ECON/data/HPS/pymafx_data"
+HPS="${HPS:-$HOME/ps1_3dcv/repos/ECON/data/HPS/pymafx_data}"   # folder with smpl/SMPL_NEUTRAL.pkl and gmm_08.pkl
 ENVP="$ROOT/env"
 SUBJ="subj0 subj1 subj2"
 mkdir -p "$LOG"
