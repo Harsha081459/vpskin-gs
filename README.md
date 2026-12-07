@@ -46,6 +46,10 @@ python tools/make_gmm_motions.py --gmm gmm_08.pkl --out data/poses   # AS REPORT
 for i in 0 1 2; do python tools/make_synthetic.py --smpl assets/SMPL_NEUTRAL.pkl --motions data/poses --out data/synthetic/subj$i --seed $i; done
 ln -s /path/zju_mocap_refine data/zju_mocap_refine && python tools/make_splits.py --zju_root data/zju_mocap_refine
 python tools/prep_peoplesnapshot.py --root /path/people_snapshot_public --subject female-3-casual --out data/people_snapshot/female-3-casual
+# People-Snapshot with the Anim-NeRF-refined SMPL fits used by 3DGS-Avatar / InstantAvatar (per-frame npz from the
+# Google Drive folder linked in 3DGS-Avatar's README), merged into one pose file per subject:
+python tools/animnerf_to_npz.py --raw /path/people_snapshot_public/female-3-casual --refined /path/animnerf/female-3-casual --out data/ps_poses/female-3-casual.npz
+python tools/prep_peoplesnapshot.py --root /path/people_snapshot_public --subject female-3-casual --poses_npz data/ps_poses/female-3-casual.npz --out data/people_snapshot_refined/female-3-casual
 ```
 
 ## 3. Experiments
@@ -55,20 +59,27 @@ P="--pose_bank data/poses/pose_bank_reg.npy --motions data/poses/test_motions.np
 python tools/run_experiments.py --sweep $P                # sensitivity only (see report §7)
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants all $P
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants B0 A6 --seeds 1 2 $P
-python tools/run_experiments.py --datasets ps zju --variants all $P   # real video, if you have the data
+python tools/run_experiments.py --datasets ps psr --variants all $P   # People-Snapshot: original / refined poses
+python tools/lpips_alex.py output/ps output/psr           # adds LPIPS-AlexNet as in 3DGS-Avatar's evaluator
+python tools/ps_summary.py psr                            # per-subject table next to the published numbers
 python tools/aggregate.py                                 # results/tables.md, tables.tex, figures/
 ```
 
 | Protocol | Split | Metric |
 |---|---|---|
 | E1 ZJU novel view | GauHuman's (train view 4, frames 0–495 step 5; test 22 views × 17 frames) | PSNR / SSIM / LPIPS-VGG ×1000 (GauHuman code) |
-| E2 People-Snapshot novel pose | 3DGS-Avatar's | same |
+| E2 People-Snapshot novel pose | 3DGS-Avatar's (frames, refined poses, 540×540) | PSNR / SSIM / LPIPS-AlexNet as in 3DGS-Avatar's code, plus LPIPS-VGG |
 | E3 ZJU novel pose | frames after the training range (our extension) | same |
 | E4 synthetic 3D GT | held-out motions, 8 orbit views | PSNR; Chamfer (cm), overall and within 10 cm of joints |
 | E5 unseen motions | 20 held-out motions (GMM components 3, 4; or AMASS ACCAD, BMLmovi) | neighbour drift (k = 16), per-part volume ratio, hole rate, FPS |
 | E6 twist / bend | elbow, knee and shoulder sweeps | mean \|det M\| in the joint region vs Prop. 1 |
 
-Every step appends peak VRAM, wall-clock and GPU-hours to `results/runs.csv`.
+Every step appends peak VRAM, wall-clock and GPU-hours to `results/runs.csv`. Concurrent jobs on one GPU need distinct
+GUI ports: `VPSKIN_PORT=6019 python tools/run_experiments.py ...`.
+
+**Baseline bug fixed:** GauHuman's rasterizer backward (`cuda_rasterizer/backward.cu`, `renderCUDA`) read the depth/alpha
+gradients of padding pixels out of bounds (missing braces). It only crashes, at random, when the image size is not a multiple of
+16 (People-Snapshot 540×540); in-image values are unchanged. Rebuild the extension after pulling.
 
 **Baseline target** (GauHuman Table 1, ZJU average): PSNR 31.34, SSIM 0.965, LPIPS\* 30.51.
 

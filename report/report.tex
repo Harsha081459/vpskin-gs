@@ -110,7 +110,11 @@ with $\lambda_\mathrm{iso}=0.1$, $\lambda_\mathrm{vol}=0.01$, fixed before any t
 \section{Experimental setup}
 \textbf{Baseline.} GauHuman @\texttt{732ec0d}, unchanged, with its own metric code (PSNR, SSIM,
 LPIPS-VGG$\times10^3$). We only add \texttt{cuda.synchronize()} so FPS measures GPU time, and a byte-identical fix for
-a Pillow API removed in v13. Every variant shares GauHuman's 1200-iteration schedule.
+a Pillow API removed in v13. We also found and fixed a bug in GauHuman's rasterizer: a missing pair of braces in the
+backward pass reads the depth/alpha gradients of padding pixels outside the image. This is harmless at $512^2$ (ZJU,
+synthetic) but crashes training at random when the image size is not a multiple of the 16-pixel tile
+(People-Snapshot, $540^2$). The fix leaves every in-image value unchanged. All variants share one schedule: GauHuman's 1200
+iterations on synthetic data, 2000 on People-Snapshot.
 \textbf{Variants} (pre-registered): B0 GauHuman (LBS); B1 quaternion-averaged rotations~\cite{skinning_gs}; A1 DQS;
 A2 LBS + $\mathcal L_\mathrm{iso}$ at training poses (3DGS-Avatar style); A3 LBS + $\mathcal L_\mathrm{iso}$ at
 motion-prior poses; A3n LBS + $\mathcal L_\mathrm{iso}$ at training poses + $\mathcal N(0,0.1)$ noise; A4 DQS + A3;
@@ -118,6 +122,10 @@ A6 full method (blend + iso + vol at prior poses); A7 A6 with training poses.
 \textbf{Data.} Three synthetic subjects (random SMPL shapes with SMPL's pose correctives, procedural texture, licence-free)
 with 3D ground truth: trained from one monocular camera on a prior-sampled motion (100 frames, $512^2$), tested on
 4 held-out motions (48 frames) from 8 orbit views. Motions join key poses (1\,s apart) by per-joint slerp.
+\textbf{Real video:} People-Snapshot~\cite{peoplesnapshot} (4 subjects, monocular, $540^2$) with the novel-pose
+train/test split and Anim-NeRF-refined SMPL fits~\cite{animnerf} that 3DGS-Avatar~\cite{3dgsavatar} and
+InstantAvatar~\cite{instantavatar} use. We also run the dataset's original fits. Metrics follow 3DGS-Avatar's evaluator:
+full frame, black background, and LPIPS-AlexNet as computed in its code release, beside GauHuman's LPIPS-VGG.
 \textbf{Metrics.} E4: PSNR/SSIM/LPIPS on held-out motions; Chamfer distance to the GT mesh (Gaussian centres with
 $\alpha>0.5$), overall and within 10\,cm of shoulders, elbows, wrists, hips and knees. E5 (20 held-out motions, no
 images): median neighbour drift with $k{=}16$ (training uses $k{=}8$), tear rate (share of edges stretched by $>50\%$),
