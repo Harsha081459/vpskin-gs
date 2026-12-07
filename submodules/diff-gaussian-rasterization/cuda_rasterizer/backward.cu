@@ -457,11 +457,16 @@ renderCUDA(
 	float dL_ddepth;
 	float accum_alpha_rec = 0;
 	float dL_dalpha;
+	// [vpskin] braces added: without them the depth/alpha reads ran for padding pixels of edge tiles too (pix_id
+	// past W*H) and read out of bounds whenever W or H is not a multiple of 16 (People-Snapshot 540x540). In-image
+	// values are unchanged; outside pixels are `done` and never use these.
 	if (inside)
+	{
 		for (int i = 0; i < C; i++)
 			dL_dpixel[i] = dL_dpixels[i * H * W + pix_id];
 		dL_ddepth = dL_ddepths[pix_id];
 		dL_dalpha = dL_dalphas[pix_id];
+	}
 
 	float last_alpha = 0;
 	float last_color[C] = { 0 };

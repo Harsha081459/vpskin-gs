@@ -83,6 +83,8 @@ def run_one(ds_name, subj, vid, seed, a, li=LAMBDA_ISO, lv=LAMBDA_VOL, k=8, tag=
         if poses == "amass":
             reg += f" --pose_bank {a.pose_bank}"
     extra = (f"--split_file {a.split_file} " if a.split_file else "") + extra_args
+    if os.environ.get("VPSKIN_PORT"):   # 3DGS's train.py binds a GUI socket; concurrent jobs need distinct ports
+        extra += f" --port {os.environ['VPSKIN_PORT']}"
     ok = True
     if not os.path.exists(os.path.join(out, "point_cloud", f"iteration_{it}")):
         ok = sh(f"{sys.executable} train.py -s {src} --exp_name {exp} {COMMON} --skin_mode {skin} "
