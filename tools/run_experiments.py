@@ -53,14 +53,21 @@ DATASETS = {
 COMMON = "--eval --motion_offset_flag --smpl_type smpl --actor_gender neutral"
 
 
+RETRIES = 3   # the rasterizer occasionally hits a nondeterministic "illegal memory access" on real video
+
+
 def sh(cmd, dry):
+    """Run cmd; on failure retry with CUDA_LAUNCH_BLOCKING=1 (slower, but the async race does not occur)."""
     print("$", cmd, flush=True)
-    if not dry:
-        r = subprocess.run(shlex.split(cmd), cwd=ROOT)
-        if r.returncode != 0:
-            print(f"!! failed ({r.returncode}): {cmd}", flush=True)
-            return False
-    return True
+    if dry:
+        return True
+    for attempt in range(RETRIES):
+        env = dict(os.environ, **({"CUDA_LAUNCH_BLOCKING": "1"} if attempt else {}))
+        r = subprocess.run(shlex.split(cmd), cwd=ROOT, env=env)
+        if r.returncode == 0:
+            return True
+        print(f"!! failed ({r.returncode}, attempt {attempt + 1}/{RETRIES}): {cmd}", flush=True)
+    return False
 
 
 def run_one(ds_name, subj, vid, seed, a, li=LAMBDA_ISO, lv=LAMBDA_VOL, k=8, tag="", extra_args=""):
