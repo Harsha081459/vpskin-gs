@@ -19,8 +19,10 @@ and (C3) add image-free isometry and volume losses at poses sampled from a motio
 ablation on synthetic subjects with 3D ground truth (3 subjects, 3 seeds for the key pair, 3.3 GPU-hours, $\le$3.4\,GB)
 gives a mixed, statistically clear picture. Image quality is unchanged ($-0.12$\,dB). The volume analysis is confirmed:
 at a $180^\circ$ elbow twist LBS keeps 25\% of the joint volume, DQS 100\%, and the learned blend 44\%. Tears under
-unseen motion drop $5\times$ (1.5\%$\to$0.29\%). But 3D error near joints \emph{rises} by 0.15\,cm, and sampling poses
-from the motion prior is no better than regularising at the training poses. We report these failed predictions.
+unseen motion drop $5\times$ (1.5\%$\to$0.29\%). But 3D error near joints \emph{rises} by 0.15\,cm, and on synthetic
+data sampling poses from the motion prior is no better than regularising at the training poses. On real monocular video
+(People-Snapshot, 4 subjects, 72 runs) PSNR stays within 0.1\,dB of GauHuman and 0.5\,dB of 3DGS-Avatar, tears drop
+$6\times$ (2.0\%$\to$0.34\%), and here motion-prior poses \emph{do} beat training poses, for 8 of 8 subject/pose-set pairs.
 \end{abstract}
 
 \section{Introduction}
@@ -184,12 +186,48 @@ $\mathcal L_\mathrm{iso}$; median drift falls by 35\%.
 training and 3.4\,GB for any step, far below 16\,GB. Training takes 77\,s (B0) to 118\,s (A7); C3 adds about 30\%.
 Rendering speed is unchanged (470--600 FPS with GPU synchronisation).
 
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{People-Snapshot novel-pose test frames, Anim-NeRF-refined poses, mean of 4 subjects (seed 0, 2000
+iterations). LPIPS$^\mathrm{A}$: AlexNet$\times10^3$ as in 3DGS-Avatar's evaluator. Tear and drift: 20 held-out
+motions (no images). Published rows are copied from~\cite{3dgsavatar}; per-subject numbers and the original-pose
+run are in \texttt{results/real/}.}\label{tab:real}
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccccc}\toprule
+ & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$^\mathrm{A}\downarrow$ & Tear$\downarrow$ & Drift$\downarrow$ & $V_{180}$ / $r_{180}$\\\midrule
+3DGS-Avatar~\cite{3dgsavatar} & \textbf{32.06} & .9659 & \textbf{18.64} & -- & -- & --\\
+InstantAvatar~\cite{instantavatar} & 28.49 & \textbf{.9684} & 20.98 & -- & -- & --\\\midrule
+B0 GauHuman & 31.52 & .9617 & 28.72 & 1.99 & .050 & 0.26 / 0.50\\
+B1 quat.\ avg. & 31.57 & .9618 & 28.87 & 1.97 & .049 & 1.00 / 0.51\\
+A1 DQS & 31.58 & .9619 & 28.85 & 1.91 & .049 & 1.00 / 1.11\\
+A2 iso@train & 31.52 & .9616 & 28.92 & 0.38 & .032 & 0.27 / 0.51\\
+A3 iso@prior & 31.52 & .9616 & \textbf{28.45} & \textbf{0.32} & .029 & 0.27 / 0.53\\
+A3n iso@noise & 31.48 & .9613 & 29.03 & 0.36 & .031 & 0.27 / 0.51\\
+A4 DQS+A3 & 31.53 & .9616 & 28.47 & 0.39 & \textbf{.028} & 1.00 / 1.11\\
+A6 full & 31.52 & .9616 & 28.57 & 0.34 & \textbf{.028} & 0.54 / 0.82\\
+A7 full@train & \textbf{31.60} & .9617 & 28.58 & 0.36 & .031 & 0.52 / 0.75\\\bottomrule
+\end{tabular}}\end{table}
+
+\textbf{Real video} (\cref{tab:real}). There is no 3D ground truth, so this tests image quality and motion robustness
+only. All nine variants lie within 0.12\,dB PSNR and 0.6 LPIPS$^\mathrm{A}$ of each other. Our GauHuman baseline is
+0.54\,dB PSNR below the published 3DGS-Avatar but 3\,dB above InstantAvatar; its LPIPS is clearly worse (28.7 vs 18.6).
+3DGS-Avatar trains far longer and adds a non-rigid deformation network; we keep GauHuman's 2000-iteration schedule
+(3--5 minutes per run) and a gender-neutral SMPL. The refined poses matter more than any skinning change: with the
+dataset's original fits B0 drops to 30.99\,dB and 39.3 LPIPS$^\mathrm{A}$, and the variants compare the same way.
+The motion results repeat the synthetic ones and are larger: every $\mathcal L_\mathrm{iso}$ variant cuts the tear rate
+$5$--$6\times$ (1.99\%$\to$0.32--0.39\%) and median drift by 36--43\%, at no PSNR cost (A6$-$B0: $-0.02$ to $+0.02$\,dB
+per subject). The volume picture is the same as \cref{fig:twist}: LBS keeps 26\% at a $180^\circ$ twist, DQS 100\%, and
+the blend 54\% (mean $\beta=0.55$). 72 runs (9 variants, 4 subjects, both pose sets) used 7.3 GPU-hours including crashed
+attempts, with peak 1.1\,GB in training.
+
 \section{Ablations and discussion}
 \textbf{C1 alone (B0$\to$A1)} is free in image quality ($-0.05$\,dB) and fixes volume exactly, but raises joint Chamfer
 by 0.05\,cm through bulging. \textbf{C3 (A2, A3, A3n)}: all three pose sources give the same tear rate (0.25--0.28\%) and
-the same Chamfer. Our prediction that motion-prior poses beat training poses \emph{failed}. With a 6-component prior
-and test motions from 2 overlapping components, the training motion already covers much of the test pose space. A
-stronger test needs disjoint motion datasets (e.g.\ AMASS subsets), which we could not obtain in time.
+the same Chamfer. On synthetic data, our prediction that motion-prior poses beat training poses \emph{failed}: the
+synthetic training motion is itself sampled from the prior, so it already covers much of the test pose space. On
+People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}: A3 has lower median drift than A2,
+and A6 lower than A7, for all 4 subjects under both pose sets (16 of 16 paired comparisons; 0.002--0.005 each, about
+10\%), and A3 has the lower tear rate in all 8. Pose noise (A3n) lands in between. So prior sampling helps exactly when
+the training video's pose range is narrow, which is the case it was designed for. A stronger test would use disjoint
+motion datasets (e.g.\ AMASS subsets), which we could not obtain in time.
 \textbf{Isometry costs accuracy near joints.} Every $\mathcal L_\mathrm{iso}$ variant raises joint Chamfer by
 0.12--0.15\,cm (B0 1.20 vs A6 1.35, 15$\times$ the seed spread). Our pre-registered prediction of a Chamfer
 \emph{improvement} failed. The ground-truth skin itself stretches and compresses near joints (SMPL's pose correctives),
@@ -201,17 +239,21 @@ the $\beta$ start change it by $<0.002$. The sweep's motion metrics turned out t
 \emph{only} as a sensitivity analysis; the $\lambda$ values stayed at their pre-registered defaults.
 
 \section{Limitations}
-(1) \textbf{No real video.} ZJU-MoCap and People-Snapshot need licence requests that did not complete in time, so the
-published GauHuman split (PSNR 31.34 on ZJU) is not reproduced here; the code supports both
-(\texttt{prep\_peoplesnapshot.py}, \texttt{make\_splits.py}).
+(1) \textbf{Real video is People-Snapshot only, one seed.} The ZJU-MoCap licence request did not complete in time, so
+GauHuman's published ZJU split (PSNR 31.34) is not reproduced; the code supports it (\texttt{make\_splits.py}).
+Real video has no 3D ground truth, so the joint-accuracy cost of $\mathcal L_\mathrm{iso}$ is measured on synthetic
+data only. We did not tune GauHuman's schedule for People-Snapshot, which explains part of the gap to 3DGS-Avatar.
 (2) The synthetic GT is SMPL, which is itself LBS plus learned correctives; it favours LBS-like deformation.
 (3) The train/test pose separation uses mixture components, weaker than disjoint datasets.
 (4) Held-out motions are moderate: no variant produces holes, so the hole metric does not separate them.
 
 \section{Reproducibility}
 The repository holds every script, the frozen configuration and all logs (\texttt{results/}). \texttt{tools/ps2\_server.sh}
-rebuilds the environment and runs the whole study unattended; the Kaggle notebook runs it on a T4. SMPL and the
-SMPLify prior need the user's own SMPL/SMPLify licence; nothing licensed is redistributed.
+rebuilds the environment and runs the whole study unattended; the Kaggle notebook runs it on a T4.
+\texttt{tools/ps2\_psr2.sh} and \texttt{ps2\_finalize.sh} run the People-Snapshot study and write
+\texttt{results/real/} (\texttt{lpips\_alex.py} recomputes 3DGS-Avatar's LPIPS from the saved renders).
+SMPL, the SMPLify prior, People-Snapshot and the Anim-NeRF poses need the user's own licence or download; nothing
+licensed is redistributed.
 
 \bibliographystyle{plain}
 \bibliography{refs}
