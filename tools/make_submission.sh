@@ -22,7 +22,7 @@ cat > "$STAGE/$NAME/README_SUBMISSION.md" <<MD
 | Code snapshot | \`code/\` (same commit as above) |
 | Results (tables, per-run CSV, cost log, figures) | \`results/\` |
 
-Reproduce: see \`code/README.md\` (one command: \`bash tools/ps2_server.sh\`; People-Snapshot: \`tools/ps2_refined.sh\`).
+Reproduce: see \`code/README.md\` (one command: \`bash tools/ps2_server.sh\`; People-Snapshot: \`tools/ps2_psr2.sh\` then \`tools/ps2_finalize.sh\`).
 Licensed data (SMPL, SMPLify prior, People-Snapshot, Anim-NeRF poses) is not included; the README says where to get it.
 MD
 ( cd "$STAGE" && rm -f "$OUT/$NAME.zip" && python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', '.', sys.argv[2])" "$OUT/$NAME" "$NAME" )
