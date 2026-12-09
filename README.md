@@ -65,6 +65,10 @@ python tools/run_experiments.py --sweep $P                # sensitivity only (se
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants all $P
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants B0 A6 --seeds 1 2 $P
 python tools/run_experiments.py --datasets ps psr --variants all $P   # People-Snapshot: original / refined poses
+# post-hoc variants, added after the results above were known (A3v = A3 + L_vol; A3p / A6p = part-aware isometry):
+python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants A3v A3p A6p $P
+python tools/eval_stray.py -m output/synthetic/B0_subj0_s0 --motions data/poses/test_motions.npz   # per model: Gaussians far from the true surface
+python tools/make_qualitative.py --subject subj0 --variants B0 A3 A6   # renders for report Fig. 3
 python tools/lpips_alex.py output/ps output/psr           # adds LPIPS-AlexNet as in 3DGS-Avatar's evaluator
 python tools/ps_summary.py psr                            # per-subject table next to the published numbers
 python tools/aggregate.py                                 # results/tables.md, tables.tex, figures/
