@@ -61,7 +61,7 @@ python tools/prep_peoplesnapshot.py --root /path/people_snapshot_public --subjec
 ```bash
 bash tools/smoke_gpu.sh                                   # whole pipeline on mock SMPL + fake AMASS (no licensed data)
 P="--pose_bank data/poses/pose_bank_reg.npy --motions data/poses/test_motions.npz"
-python tools/run_experiments.py --sweep $P                # sensitivity only (see report §7)
+python tools/run_experiments.py --sweep $P                # sensitivity only (see supplement §S5)
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants all $P
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants B0 A6 --seeds 1 2 $P
 python tools/run_experiments.py --datasets ps psr --variants all $P   # People-Snapshot: original / refined poses
@@ -89,7 +89,7 @@ gradients of padding pixels out of bounds (missing braces). It only crashes, at 
 **Baseline target** (GauHuman Table 1, ZJU average): PSNR 31.34, SSIM 0.965, LPIPS\* 30.51.
 
 ## Results
-### Synthetic with 3D ground truth (`results/synthetic_gmm/`, 3 subjects, seed 0; report Table I, seeds in Table VI)
+### Synthetic with 3D ground truth (`results/synthetic_gmm/`, 3 subjects, seed 0; report Table I, seeds in supplement Table S3)
 
 | Variant | PSNR↑ | LPIPS*↓ | CD cm↓ | CD joints cm↓ | Tear %↓ | elbow 180° V / r |
 |---|---|---|---|---|---|---|

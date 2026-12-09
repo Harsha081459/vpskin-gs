@@ -1,0 +1,95 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm,bm,booktabs,graphicx,xcolor,tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\newtheorem{proposition}{Proposition}
+\crefname{proposition}{Prop.}{Props.}
+\crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
+\crefname{section}{Sec.}{Secs.}
+\crefname{appendix}{App.}{Apps.}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\begin{document}
+\title{VP-Skin: Supplementary Material}
+\author{
+\IEEEauthorblockN{Harsha Vardhan D}
+\IEEEauthorblockA{BT2024106\\IIIT Bangalore}
+\and
+\IEEEauthorblockN{Vishal Sriram K}
+\IEEEauthorblockA{BT2024036\\IIIT Bangalore}
+\and
+\IEEEauthorblockN{\normalsize AID 836 3D Computer Vision, Problem Statement 2}
+\IEEEauthorblockA{Supplement to the 5-page report\\Code: \url{https://github.com/Harsha081459/vpskin-gs}}
+}
+\maketitle
+This supplement holds the per-subject tables, seed spread, paired comparisons, trade-off plot, joint sweeps,
+sensitivity analysis and the rasterizer bug report referenced from the main report. Every number is regenerated from
+the CSVs in the repository's \texttt{results/} folder by \texttt{tools/make\_report\_figs.py}.
+
+\section{Per-Subject Real-Video Results}
+\input{appendix_tables.tex}
+\Cref{tab:psr_full,tab:ps_full} give every variant per subject. With refined poses, 3DGS-Avatar leads on PSNR and
+LPIPS$^\mathrm{A}$ for every subject, and our nine variants are within 0.3\,dB of each other on each subject. The pose
+fits matter a lot per subject: the mean PSNR gain of the refined poses (+0.5\,dB for B0) hides $-3.0$\,dB on female-3
+and $+0.4$ to $+2.4$\,dB on the others, while LPIPS$^\mathrm{A}$ improves on all four subjects.
+
+\section{Seed Spread and Paired Pose-Source Comparisons}
+\Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 28 paired
+pose-source comparisons (drift) on People-Snapshot and ZJU-MoCap behind Sec.~VII of the main report.
+\begin{table}[!h]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{B0 vs A6 over 3 seeds $\times$ 3 subjects (mean $\pm$ std over seeds of the subject mean).}\label{tab:seeds}
+\begin{tabular}{lcccc}\toprule
+ & PSNR & CD$_\mathrm{jnt}$ (cm) & mean drift & $|1-V|$\\\midrule
+B0 & 33.17$\pm$0.05 & 1.201$\pm$0.011 & 0.081 & 0.038\\
+A6 & 33.04$\pm$0.03 & 1.351$\pm$0.009 & 0.049 & 0.024\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[!h]\centering
+\includegraphics[width=\linewidth]{figs/fig_paired.pdf}
+\caption{\textbf{Motion-prior poses beat training poses on real video.} Each line is one People-Snapshot subject under
+one pose set, or one ZJU-MoCap subject; every one of the 28 lines goes down.}\label{fig:paired}
+\end{figure}
+
+\section{The Accuracy--Robustness Trade-off}
+\Cref{fig:tradeoff} plots, for every synthetic variant, tears under held-out motion against joint
+Chamfer distance (Sec.~VII of the main report).
+\begin{figure}[!h]\centering
+\includegraphics[width=\linewidth]{figs/fig_tradeoff.pdf}
+\caption{\textbf{The trade-off on synthetic data.} Isometry moves every variant left (far fewer tears) and up (larger
+3D error near joints). The blend field (A6) recovers part of DQS's error (A4).}\label{fig:tradeoff}
+\end{figure}
+
+\section{Joint Sweeps on Trained Avatars}
+\Cref{fig:twist} measures Prop.~1 of the main report on the trained synthetic avatars rather than the toy limb: each joint is
+swept from $0$ to $180^\circ$ and we average $|\det M|$ over the Gaussians near it.
+\begin{figure}[!h]\centering
+\includegraphics[width=0.49\linewidth]{figs/l_elbow_twist.png}\hfill
+\includegraphics[width=0.49\linewidth]{figs/l_elbow_bend.png}\\[1mm]
+\includegraphics[width=0.49\linewidth]{figs/l_knee_twist.png}\hfill
+\includegraphics[width=0.49\linewidth]{figs/l_shoulder_twist.png}
+\caption{Mean $|\det M|$ in the joint region of trained synthetic avatars vs angle: left elbow twist and bend (top),
+left knee and shoulder twist (bottom). LBS variants follow the shape of Prop.~1 of the main report (dashed: $w=\tfrac12$, the
+worst case; real weights are spread, so the curves are shallower). DQS variants stay at 1, and the learned blend (A6)
+sits between.}\label{fig:twist}
+\end{figure}
+
+\section{Sensitivity}\label{app:sens}
+On synthetic subject 0, scaling both $\lambda$ by $\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021; $k\in\{4,16\}$
+and starting $\beta$ at a logit of $-4$ change it by less than 0.002. The sweep's motion metrics turned out to use the
+test motions, so it was used \emph{only} as a sensitivity analysis; the $\lambda$ values stayed at their pre-registered
+defaults.
+
+\section{The Rasterizer Bug in the Baseline}\label{app:bug}
+Training on People-Snapshot crashed at random with ``CUDA illegal memory access''; retries did not help. With the
+rasterizer's debug checks on, the fault was in the backward pass (\texttt{renderCUDA} in
+\texttt{cuda\_rasterizer/backward.cu}). A missing pair of braces after \texttt{if (inside)} meant only the colour
+gradient read was guarded; the depth and alpha gradient reads ran for every thread, including the padding pixels of
+the last 16-pixel tile, and read past the end of the buffers. At $512^2$ (ZJU-MoCap, our synthetic data) there are no
+padding pixels, so GauHuman's own benchmarks never trigger it; at $540^2$ they do. Adding the braces leaves every
+in-image value unchanged, so runs that finished before the fix stay valid. A configuration that had failed three
+attempts in a row then succeeded twice.
+
+\end{document}

@@ -9,6 +9,7 @@ cd "$REPO"
 STAGE="$(mktemp -d)"; mkdir -p "$STAGE/$NAME" "$OUT"
 git archive --format=tar --prefix="$NAME/code/" HEAD | tar -x -C "$STAGE"
 cp report/report.pdf "$STAGE/$NAME/VPSkin_report.pdf"
+cp report/supplement.pdf "$STAGE/$NAME/VPSkin_supplement.pdf"
 cp notebooks/vpskin_kaggle.ipynb "$STAGE/$NAME/"
 cp -r results "$STAGE/$NAME/results"
 cat > "$STAGE/$NAME/README_SUBMISSION.md" <<MD
@@ -18,7 +19,8 @@ Team: Harsha Vardhan D (BT2024106), Vishal Sriram K (BT2024036), IIIT Bangalore.
 
 | Deliverable | Where |
 |---|---|
-| Report (PDF) | \`VPSkin_report.pdf\` |
+| Report (PDF, 5 pages incl. references) | \`VPSkin_report.pdf\` |
+| Supplementary material (PDF) | \`VPSkin_supplement.pdf\` (also \`report/supplement.pdf\` in the repo) |
 | GitHub repo | https://github.com/Harsha081459/vpskin-gs (branch \`vpskin\`, commit $(git rev-parse --short HEAD)) |
 | Kaggle/Colab notebook | \`vpskin_kaggle.ipynb\` |
 | Code snapshot | \`code/\` (same commit as above) |

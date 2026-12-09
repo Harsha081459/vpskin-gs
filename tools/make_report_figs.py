@@ -197,7 +197,7 @@ def fig_tradeoff(syn):
 def appendix_tables():
     """Per-subject People-Snapshot tables for the report appendix, parsed from the generated markdown."""
     out = []
-    for fn, cap, lab in (("ps_refined_poses.md", r"Anim-NeRF-refined poses (the protocol of Table~\ref{tab:real})",
+    for fn, cap, lab in (("ps_refined_poses.md", r"Anim-NeRF-refined poses (the protocol of Table~II of the main report)",
                           "tab:psr_full"),
                          ("ps_original_poses.md", "the dataset's original SMPL fits", "tab:ps_full")):
         lines = open(os.path.join(ROOT, "results", "real", fn), encoding="utf-8").read().splitlines()
