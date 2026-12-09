@@ -40,9 +40,10 @@ VARIANTS = {   # id: (skin_mode, reg_poses, use_iso, use_vol)
     "A3v": ("lbs",     "amass",       True,  True),    # LBS + iso + vol: A3v vs A3 isolates L_vol, A6 vs A3v isolates C2
     "A3p": ("lbs",     "amass",       True,  False),   # A3 with part-aware isometry
     "A6p": ("blend",   "amass",       True,  True),    # full method, part-aware isometry
+    "A3t": ("lbs",     "amass",       True,  False),   # A3, isometry ignores stretch below 20% (tolerance fixed before its first run)
 }
-POST_HOC = ("A3v", "A3p", "A6p")
-VARIANT_ARGS = {"A3p": "--reg_part_aware", "A6p": "--reg_part_aware"}
+POST_HOC = ("A3v", "A3p", "A6p", "A3t")
+VARIANT_ARGS = {"A3p": "--reg_part_aware", "A6p": "--reg_part_aware", "A3t": "--reg_iso_tol 0.2"}
 
 DATASETS = {
     "zju": {"subjects": ["my_377", "my_386", "my_387", "my_392", "my_393", "my_394"],

@@ -157,7 +157,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                 part = bw[0].detach().argmax(-1)
                 edges = edges[part[edges[:, 0]] == part[edges[:, 1]]]
             rest = edge_lengths(xyz, edges)
-            l_iso = iso_loss(posed[0], edges, rest, delta=opt.reg_iso_delta)
+            l_iso = iso_loss(posed[0], edges, rest, delta=opt.reg_iso_delta, tol=opt.reg_iso_tol)
             l_vol = vol_loss(gaussians.last_transforms_cov[0])
             loss = loss + opt.lambda_iso * l_iso + opt.lambda_vol * l_vol
             reg_iso_log = 0.4 * l_iso.item() + 0.6 * reg_iso_log

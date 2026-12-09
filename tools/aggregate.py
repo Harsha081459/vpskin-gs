@@ -15,11 +15,12 @@ import re
 import numpy as np
 import pandas as pd
 
-ORDER = ["B0", "B1", "A1", "A2", "A3", "A3n", "A4", "A6", "A7", "A3v", "A3p", "A6p"]
+ORDER = ["B0", "B1", "A1", "A2", "A3", "A3n", "A4", "A6", "A7", "A3v", "A3p", "A6p", "A3t"]
 NAMES = {"B0": "GauHuman (LBS)", "B1": "Quat. avg. [2509.11411]", "A1": "DQS (C1)", "A2": "LBS + iso@train",
          "A3": "LBS + iso@AMASS (C3)", "A3n": "LBS + iso@noise", "A4": "DQS + iso@AMASS", "A6": "Full (C1+C2+C3)",
          "A7": "Full, reg@train", "A3v": "A3 + vol (post hoc)",
-         "A3p": "A3, part-aware iso (post hoc)", "A6p": "Full, part-aware iso (post hoc)"}
+         "A3p": "A3, part-aware iso (post hoc)", "A6p": "Full, part-aware iso (post hoc)",
+         "A3t": "A3, iso with 20% tolerance (post hoc)"}
 
 
 def parse_exp(ds, name):
@@ -54,6 +55,11 @@ def collect(out_dir):
             r["E6_radius180"] = j.get("E6_summary", {}).get("twist180_radius_ratio")
             r["beta_mean"] = j.get("beta", {}).get("mean")
             r["_E6"] = j.get("E6")
+        es = os.path.join(d, "eval_stray.json")       # tools/eval_stray.py: distance of Gaussians to the true surface
+        if os.path.exists(es):
+            j = json.load(open(es))
+            for k in ("stray2", "stray3", "stray5", "p95_cm", "p99_cm", "mean_cm"):
+                r[f"stray_{k}"] = j[k]
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -180,7 +186,8 @@ def main():
           ("|1−V|↓", None, "E5_vol_dev", 4), ("Hole↓", None, "E5_hole", 4),
           ("Twist180 V↑", None, "E6_twist180", 3), ("Twist180 r↑", None, "E6_radius180", 3),
           ("Syn CD↓ cm", "synthetic", "E4_all_chamfer", 3),
-          ("Syn CD joints↓ cm", "synthetic", "E4_joint_chamfer", 3)]
+          ("Syn CD joints↓ cm", "synthetic", "E4_joint_chamfer", 3),
+          (">3cm off surface↓", "synthetic", "stray_stray3", 4)]
     md1, tex1 = table(main_df, t1, "T1 Image metrics (mean over subjects, seed 0)")
     md2, tex2 = table(main_df, t2, "T2 Animation & geometry (E4–E6, mean over subjects/datasets, seed 0)")
     md3, _ = cost_table(runs)

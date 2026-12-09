@@ -65,7 +65,8 @@ python tools/run_experiments.py --sweep $P                # sensitivity only (se
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants all $P
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants B0 A6 --seeds 1 2 $P
 python tools/run_experiments.py --datasets ps psr --variants all $P   # People-Snapshot: original / refined poses
-# post-hoc variants, added after the results above were known (A3v = A3 + L_vol; A3p / A6p = part-aware isometry):
+# post-hoc variants, added after the results above were known (A3v = A3 + L_vol; A3p / A6p = part-aware isometry;
+# A3t = isometry that ignores stretch below 20%, results pending; --iso_scale 0.1 = weaker loss):
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants A3v A3p A6p $P
 python tools/eval_stray.py -m output/synthetic/B0_subj0_s0 --motions data/poses/test_motions.npz   # per model: Gaussians far from the true surface
 python tools/make_qualitative.py --subject subj0 --variants B0 A3 A6   # renders for report Fig. 3
@@ -103,7 +104,20 @@ gradients of padding pixels out of bounds (missing braces). It only crashes, at 
 | A6 full (C1+C2+C3) | 33.02 | 13.95 | 1.182 | 1.361 | 0.28 | 0.44 / 0.74 |
 
 All 9 variants, seeds and cost: `results/synthetic_gmm/tables.md`. Over 3 seeds × 3 subjects: B0 PSNR 33.17±0.05, joint CD 1.201±0.011; A6 33.04±0.03, 1.351±0.009.
-**Reading:** image quality unchanged; Prop. 1 confirmed on trained avatars; tears 5× fewer; but joint Chamfer is worse with the isometry prior, and on synthetic data motion-prior poses are no better than training poses (both pre-registered predictions failed; see report §7).
+**Reading:** image quality unchanged; Prop. 1 confirmed on trained avatars; tears 5× fewer; but joint Chamfer is worse with the isometry prior, and on synthetic data motion-prior poses are no better than training poses (both predictions made before the runs failed; see report §VII).
+**Post hoc** (`results/synthetic_posthoc/`, 3 subjects, seed 0, RTX 4050; report Table IV). Off-surface = Gaussians more than 3 cm from the true surface on the held-out motions:
+
+| Variant | PSNR↑ | Tear %↓ | CD joints cm↓ | Off-surface %↓ |
+|---|---|---|---|---|
+| B0 GauHuman | 33.09 | 1.50 | **1.204** | **2.3** |
+| A3 iso @ prior | 33.00 | **0.27** | 1.372 | 5.8 |
+| A3v = A3 + vol | 33.03 | 0.29 | 1.368 | 5.7 |
+| A3p = A3, part-aware | 32.99 | 0.50 | 1.333 | 5.3 |
+| A6 full | 33.01 | 0.29 | 1.364 | 5.6 |
+| A6p = A6, part-aware | 33.02 | 0.53 | 1.360 | 5.8 |
+
+The isometry loss makes the avatar more coherent (far fewer tears) but less accurate: more Gaussians leave the true surface.
+
 **Cost:** 45 training runs + rendering + evaluation = 3.31 GPU-h on one RTX 4060 Ti; peak allocated VRAM 1.5 GB (training), 3.4 GB (any step).
 
 ### Real video: People-Snapshot (`results/real/ps_*`, report Table II)

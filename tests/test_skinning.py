@@ -185,6 +185,14 @@ def test_iso_zero_under_global_rigid_motion():
     assert iso_loss(1.2 * y, e, rest).item() > 1e-3
 
 
+def test_iso_loss_tolerance():
+    x = torch.rand(400, 3, generator=GEN)
+    e, rest = knn_graph(x, k=8)
+    assert iso_loss(1.15 * x, e, rest, tol=0.2).item() == 0.0      # 15% stretch is free
+    assert iso_loss(1.6 * x, e, rest, tol=0.2).item() > 0.3        # a tear is not
+    assert iso_loss(1.15 * x, e, rest).item() == iso_loss(1.15 * x, e, rest, tol=0.0).item() > 0
+
+
 def test_vol_loss_zero_for_dqs_positive_for_lbs():
     W, G = rand_weights(300), rand_bones()
     assert vol_loss(dqs(W, G)[2]).item() < 1e-16

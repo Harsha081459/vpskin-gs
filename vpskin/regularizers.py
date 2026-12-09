@@ -50,10 +50,14 @@ def _rel_stretch(xyz_posed: torch.Tensor, edges: torch.Tensor, rest: torch.Tenso
     return (cur - rest) / rest.clamp_min(min_rest)
 
 
-def iso_loss(xyz_posed: torch.Tensor, edges: torch.Tensor, rest: torch.Tensor, delta: float = 0.05):
+def iso_loss(xyz_posed: torch.Tensor, edges: torch.Tensor, rest: torch.Tensor, delta: float = 0.05,
+             tol: float = 0.0):
     """L_iso: Charbonnier penalty on relative edge-length change vs canonical.
-    delta sets the scale below which stretch is treated ~quadratically (joints may stretch)."""
+    delta sets the scale below which stretch is treated ~quadratically (joints may stretch).
+    tol > 0 leaves relative changes up to tol free (skin stretches a little near joints) and penalises the excess."""
     r = _rel_stretch(xyz_posed, edges, rest)
+    if tol > 0:
+        r = (r.abs() - tol).clamp_min(0.0)
     return (torch.sqrt(r * r + delta * delta) - delta).mean()
 
 
