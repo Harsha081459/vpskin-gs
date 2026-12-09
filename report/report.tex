@@ -1,69 +1,137 @@
-\documentclass[10pt,twocolumn]{article}
-\usepackage[margin=0.75in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,bm,booktabs,graphicx,xcolor,hyperref,cleveref}
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm,bm,booktabs,graphicx,xcolor,tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+\usetikzlibrary{positioning,arrows.meta,fit}
 \newtheorem{proposition}{Proposition}
-\title{VP-Skin: Volume-Preserving Rigid Skinning and Unseen-Pose Regularisation\\for Articulated 3D Gaussian Avatars}
-\author{Harsha Vardhan Doppalapudi\\ AID 836 3D Computer Vision, IIIT Bangalore --- Problem Statement 2\\
-\small Code: \url{https://github.com/Harsha081459/vpskin-gs} (branch \texttt{vpskin})}
-\date{}
+\crefname{proposition}{Prop.}{Props.}
+\crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
+\crefname{section}{Sec.}{Secs.}
+\crefname{appendix}{App.}{Apps.}
+
 \begin{document}
+\title{VP-Skin: Volume-Preserving Rigid Skinning and Unseen-Pose Regularisation for Articulated 3D Gaussian Avatars}
+\author{
+\IEEEauthorblockN{Harsha Vardhan D}
+\IEEEauthorblockA{BT2024106\\IIIT Bangalore}
+\and
+\IEEEauthorblockN{Vishal Sriram K}
+\IEEEauthorblockA{BT2024026\\IIIT Bangalore}
+\and
+\IEEEauthorblockN{\normalsize AID 836 3D Computer Vision, Problem Statement 2}
+\IEEEauthorblockA{Code: \url{https://github.com/Harsha081459/vpskin-gs}\\(branch \texttt{vpskin})}
+}
 \maketitle
 
 \begin{abstract}
-Animatable 3D Gaussian avatars skin every Gaussian with linear blend skinning (LBS) and transform its covariance as
-$\Sigma'=M\Sigma M^\top$ with $M=\sum_j w_jR_j$. We prove that this scales each Gaussian's volume by
-$|\det M|=1-2w(1-w)(1-\cos\theta)$ for two bones at relative angle $\theta$, which reaches zero at $\theta=\pi$: the
-candy-wrapper artefact, quantified per primitive. On top of GauHuman we (C1) skin means \emph{and} covariances with dual
-quaternions (DQS), which is rigid and exactly volume preserving; (C2) learn a smooth LBS$\leftrightarrow$DQS blend field;
-and (C3) add image-free isometry and volume losses at poses sampled from a motion prior. A pre-registered 9-variant
-ablation on synthetic subjects with 3D ground truth (3 subjects, 3 seeds for the key pair, 3.3 GPU-hours, $\le$3.4\,GB)
-gives a mixed, statistically clear picture. Image quality is unchanged ($-0.12$\,dB). The volume analysis is confirmed:
-at a $180^\circ$ elbow twist LBS keeps 25\% of the joint volume, DQS 100\%, and the learned blend 44\%. Tears under
-unseen motion drop $5\times$ (1.5\%$\to$0.29\%). But 3D error near joints \emph{rises} by 0.15\,cm, and on synthetic
-data sampling poses from the motion prior is no better than regularising at the training poses. On real monocular video
-(People-Snapshot, 4 subjects, 72 runs) PSNR stays within 0.1\,dB of GauHuman and 0.5\,dB of 3DGS-Avatar, tears drop
-$6\times$ (2.0\%$\to$0.34\%), and here motion-prior poses \emph{do} beat training poses, for 8 of 8 subject/pose-set pairs.
+Animatable 3D Gaussian avatars move every Gaussian with linear blend skinning (LBS): its centre and its covariance are
+transformed by a weighted average of bone matrices, $M=\sum_j w_jR_j$. We prove that this changes each Gaussian's
+volume by $|\det M|=1-2w(1-w)(1-\cos\theta)$ for two bones at relative angle $\theta$. The volume reaches zero at
+$\theta=\pi$, which is the classic candy-wrapper artefact, now quantified per primitive. On top of the GauHuman
+baseline we (C1) skin centres \emph{and} covariances with dual quaternions (DQS), which is rigid and keeps volume
+exactly; (C2) learn a smooth field that blends LBS and DQS per Gaussian; and (C3) add image-free isometry and volume
+losses at poses sampled from a motion prior, so the avatar is also constrained at poses the video never shows.
+A pre-registered 9-variant ablation on synthetic subjects with 3D ground truth (45 runs, 3 seeds for the key pair)
+confirms the volume analysis on trained avatars (25\% of the elbow volume kept at a $180^\circ$ twist under LBS, 100\%
+under DQS) and cuts tears under unseen motion $5\times$ at a 0.12\,dB image cost. It also shows that the isometry
+loss raises 3D error near joints by 0.15\,cm. On real monocular video (People-Snapshot, 4 subjects, 72 runs) image
+quality is unchanged (within 0.12\,dB of GauHuman, 0.54\,dB of 3DGS-Avatar), tears drop $6\times$, and sampling poses
+from the motion prior beats regularising at the training poses in 16 of 16 paired comparisons. Training never needs
+more than 1.5\,GB of GPU memory.
 \end{abstract}
 
+\begin{IEEEkeywords}
+3D Gaussian splatting, human avatars, skinning, dual quaternions, regularisation
+\end{IEEEkeywords}
+
 \section{Introduction}
-3D Gaussian Splatting (3DGS)~\cite{3dgs} renders in real time, but a trained model is a static set of primitives.
-Avatars such as GauHuman~\cite{gauhuman}, GART~\cite{gart} and 3DGS-Avatar~\cite{3dgsavatar} bind the Gaussians to an
-SMPL~\cite{smpl} skeleton with LBS. Driving them with motions far from the training video exposes LBS's failure modes:
-volume loss at twisting and bending joints, and neighbouring Gaussians that drift apart (tears).
-Our contributions:
-(i) a closed-form, per-Gaussian analysis of LBS covariance skinning (Prop.~\ref{prop:lbs}), verified numerically
-on trained avatars (\cref{fig:twist});
-(ii) rigid DQS skinning of $\mu$ and $\Sigma$, and a learned LBS$\leftrightarrow$DQS blend field;
-(iii) image-free isometry and volume losses at motion-prior poses disjoint from the test motions;
-(iv) a pre-registered ablation that isolates each piece, with peak VRAM and GPU-hours for every run, and an honest
-account of which predictions failed.
+3D Gaussian Splatting (3DGS)~\cite{3dgs} represents a scene as millions of small coloured ellipsoids (Gaussians) and
+renders them in real time. A trained model is static, so human-avatar methods such as GauHuman~\cite{gauhuman},
+GART~\cite{gart} and 3DGS-Avatar~\cite{3dgsavatar} attach the Gaussians to an SMPL~\cite{smpl} skeleton and move them
+with linear blend skinning (LBS). This works well for the poses seen in the training video. When the avatar is driven
+by a new motion, two failure modes appear: limbs lose volume at twisting or bending joints (\cref{fig:toy}, left), and
+neighbouring Gaussians drift apart and open tears in the surface.
 
-\section{Related work}
-\textbf{Animatable Gaussians.} GauHuman~\cite{gauhuman} (LBS, pose refinement, KL split/merge), GART~\cite{gart},
-3DGS-Avatar~\cite{3dgsavatar} (non-rigid MLP, as-isometric-as-possible loss at training poses, pose-noise augmentation),
-SplattingAvatar~\cite{splattingavatar} and GaussianAvatars~\cite{gaussianavatars} (mesh-embedded), SAGA~\cite{saga}.
-\textbf{Skinning.} DQS~\cite{dqs} removes candy-wrapping but bulges at bends. ``On the skinning of Gaussian
-avatars''~\cite{skinning_gs} blends Gaussian \emph{rotations} by quaternion averaging and keeps LBS means; it does not
-compare to DQS or analyse volume. We re-implement it as baseline B1.
-\textbf{Rigidity priors.} Dynamic 3D Gaussians~\cite{dyn3dgs} penalise neighbour-distance change over time; 3DGS-Avatar
-applies a similar loss at training poses. We apply it at poses sampled from a motion prior~\cite{bogo2016smplify}.
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig_toy_limb.pdf}
+\caption{\textbf{The problem and our fix, on a toy limb} (two bones, weights blended over the joint), computed with our
+skinning code. Each dot is a Gaussian centre, coloured by how much volume the Gaussian keeps ($|\det M|$). Dashed
+lines: rest-pose outline. \emph{Left:} LBS pinches the limb to a line at a $180^\circ$ twist (candy wrapper) and
+collapses the inside of a bend. \emph{Middle:} DQS is rigid, so every Gaussian keeps its volume, but the bend bulges
+outwards. \emph{Right:} our blend sits between the two; in the full method $\beta$ is learned per Gaussian.}
+\label{fig:toy}
+\end{figure*}
 
-\section{Background (course concepts)}
-A Gaussian $G_i=(\mu_i,\Sigma_i,\alpha_i,c_i)$ with $\Sigma_i=R_iS_iS_i^\top R_i^\top$ is projected with the camera
-model of L4--5/L14--15, $\Sigma^{2D}=JW\Sigma W^\top J^\top$, and alpha-composited (L24). SMPL's pose
-$\theta\in\mathbb{R}^{24\times3}$ is axis-angle (Rodrigues, L8). Forward kinematics composes per-bone rigid motions
-$T_j=(R_j,t_j)\in SE(3)$ (L6--7), and skinning weights per primitive (L21) blend them. Quaternions and their dual
-extension (L7--8) represent these rigid motions. GauHuman's canonical space is a ``big pose'' (star pose), so a
-deformation is inverse skinning (big pose to T-pose), pose/shape correctives, then forward skinning.
+We ask whether these failures can be removed without hurting image quality, and we test every step with a
+pre-registered ablation. Our contributions:
+\begin{enumerate}
+\item A closed-form, per-Gaussian analysis of LBS covariance skinning (\cref{prop:lbs}), checked on trained avatars.
+\item Rigid DQS skinning of both centres and covariances (C1), and a learned LBS$\leftrightarrow$DQS blend field (C2).
+\item Image-free isometry and volume losses at poses drawn from a motion prior, disjoint from the test motions (C3).
+\item A 9-variant ablation on synthetic data with 3D ground truth and on real video (117 runs in total), with peak
+GPU memory and GPU-hours for every run, and an honest account of which predictions failed.
+\end{enumerate}
+
+\section{Related Work}
+\textbf{Animatable Gaussians.} GauHuman~\cite{gauhuman} (LBS, pose refinement, KL-based split/merge), GART~\cite{gart},
+3DGS-Avatar~\cite{3dgsavatar} (non-rigid MLP, as-isometric-as-possible loss at training poses, pose-noise
+augmentation), SplattingAvatar~\cite{splattingavatar} and GaussianAvatars~\cite{gaussianavatars} (Gaussians embedded
+in a mesh), and SAGA~\cite{saga}. All of them skin with LBS.
+\textbf{Skinning.} DQS~\cite{dqs} removes candy-wrapping in graphics but bulges at bends. ``On the skinning of Gaussian
+avatars''~\cite{skinning_gs} blends Gaussian \emph{rotations} by quaternion averaging and keeps LBS for the centres; it
+does not compare to DQS or analyse volume. We re-implement it as baseline B1.
+\textbf{Rigidity priors.} Dynamic 3D Gaussians~\cite{dyn3dgs} penalise changes in neighbour distance over time, and
+3DGS-Avatar applies a similar loss at the training poses. We apply it at poses sampled from a motion
+prior~\cite{bogo2016smplify} instead, so that it constrains poses the video does not contain.
+
+\section{Background (Course Concepts)}
+A Gaussian $G_i=(\mu_i,\Sigma_i,\alpha_i,c_i)$ with $\Sigma_i=R_iS_iS_i^\top R_i^\top$ is projected with the pinhole
+model (L4--5, L14--15), $\Sigma^{2D}=JW\Sigma W^\top J^\top$, and alpha-composited (L24). SMPL's pose is axis-angle
+(Rodrigues, L8); forward kinematics composes per-bone rigid motions $T_j=(R_j,t_j)\in SE(3)$ (L6--7), blended by
+per-primitive skinning weights (L21); (dual) quaternions (L7--8) represent rotations and rigid motions. GauHuman's
+canonical space is a star-shaped ``big pose'': inverse skinning to the T-pose, pose/shape correctives, then forward
+skinning to the target pose.
 
 \section{Method}
-\subsection{LBS changes every Gaussian's volume}
+\Cref{fig:pipeline} shows where each contribution enters GauHuman's training loop.
+
+\begin{figure*}[!t]\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm and 6mm,
+  box/.style={draw=black!45, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8.5mm, fill=white},
+  ours/.style={box, draw=blue!70!black, fill=blue!6, thick},
+  arr/.style={-{Stealth[length=2mm]}, black!60}]
+\node[box] (can) {canonical Gaussians\\$\mu,\Sigma,\alpha,c$};
+\node[ours, right=of can] (skin) {skinning\\LBS $|$ \textbf{DQS (C1)} $|$ \textbf{$\beta$-blend (C2)}};
+\node[box, right=of skin] (posed) {posed Gaussians\\$\mu',\ \Sigma'$};
+\node[box, right=of posed] (rast) {rasterise\\(alpha compositing)};
+\node[box, right=of rast] (lphoto) {photometric loss\\vs video frame};
+\node[box, below=7mm of can] (prior) {motion prior\\(SMPLify GMM)};
+\node[ours, right=of prior] (skin2) {same skinning at\\sampled pose $\tilde\theta$};
+\node[box, right=of skin2] (def) {deformed Gaussians\\(not rendered)};
+\node[ours, right=of def] (lreg) {\textbf{(C3)} $\lambda_\mathrm{iso}\mathcal L_\mathrm{iso}$\\$+\ \lambda_\mathrm{vol}\mathcal L_\mathrm{vol}$};
+\node[box, right=of lreg, fill=black!4] (tot) {total loss\\$\to$ gradients};
+\node[box, above=3mm of skin, draw=none, fill=none] (pose) {\scriptsize training pose $\theta_t$ from the video};
+\draw[arr] (can) -- (skin); \draw[arr] (skin) -- (posed); \draw[arr] (posed) -- (rast); \draw[arr] (rast) -- (lphoto);
+\draw[arr] (prior) -- node[above,font=\scriptsize]{$\tilde\theta$} (skin2); \draw[arr] (skin2) -- (def); \draw[arr] (def) -- (lreg);
+\draw[arr] (lreg) -- (tot); \draw[arr] (lphoto.south) -- (tot.north);
+\draw[arr] (can.south) |- ([yshift=2mm]skin2.north west) -- ([yshift=0mm]skin2.north);
+\draw[arr] (pose) -- (skin);
+\end{tikzpicture}
+\caption{\textbf{Pipeline.} Top row: GauHuman's training loop, with our skinning (blue) replacing LBS. Bottom row:
+our image-free regulariser. Poses $\tilde\theta$ come from mixture components of a motion prior that the test motions
+never use; the same Gaussians are deformed to them and penalised for stretching and volume change, with no rendering.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{LBS Changes Every Gaussian's Volume}
 LBS sets $M_i=\sum_j w_{ij}R_j$, $\mu_i'=M_i\mu_i+\sum_j w_{ij}t_j$ and $\Sigma_i'=M_i\Sigma_iM_i^\top$. A Gaussian's
-volume is $\propto\sqrt{\det\Sigma}$, so it scales by $|\det M_i|$.
+volume is proportional to $\sqrt{\det\Sigma}$, so it is scaled by $|\det M_i|$. In plain words: the average of two
+rotation matrices is not a rotation; it shrinks space, and the more the two rotations disagree, the more it shrinks.
 \begin{proposition}\label{prop:lbs}
 For two bones with $R_2=R_1R_\mathrm{rel}$, where $R_\mathrm{rel}$ rotates by $\theta$ about any unit axis $a$, and
-weights $(1-w,w)$: $\det M = 1-2w(1-w)(1-\cos\theta)\le1$. The singular values of $M$ are $(1,r,r)$ with $r^2=\det M$;
-the shrink is isotropic in the plane $\perp a$.
+weights $(1-w,w)$: $\det M = 1-2w(1-w)(1-\cos\theta)\le1$. The singular values of $M$ are $(1,r,r)$ with $r^2=\det M$,
+so the shrink is isotropic in the plane perpendicular to $a$.
 \end{proposition}
 \begin{proof}
 $M=R_1\big((1-w)I+wR_\mathrm{rel}\big)$ and $\det R_1=1$. $R_\mathrm{rel}$ has eigenvalues $1,e^{\pm i\theta}$, so
@@ -71,78 +139,95 @@ $(1-w)I+wR_\mathrm{rel}$ has eigenvalues $1$ and $\lambda_\pm=(1-w)+we^{\pm i\th
 $\det M=|\lambda_+|^2=(1-w)^2+w^2+2w(1-w)\cos\theta$. The matrix is the identity on $a$ and a scaled rotation
 (modulus $|\lambda_+|$) on $a^\perp$, which gives the singular values.
 \end{proof}
-At $w=\tfrac12,\ \theta=\pi$, $\det M=0$. If $a$ lies along the bone (twist), the limb cross-section collapses; if
-$a\perp$ bone (bend), the joint collapses in the bend plane. LBS also moves the \emph{centres} towards the bone axis,
-which covariance volume alone cannot see, so we also measure the centre radius about the bone (E6).
+\Cref{fig:prop1} plots the formula. At $w=\tfrac12,\ \theta=\pi$, $\det M=0$. If $a$ lies along the bone (a twist),
+the limb's cross-section collapses; if $a$ is perpendicular to the bone (a bend), the joint collapses in the bend plane.
+LBS also moves the \emph{centres} towards the bone axis, which covariance volume alone cannot see, so we also measure
+the centre radius about the bone (E6).
 
-\subsection{C1: rigid dual-quaternion skinning of $\mu$ and $\Sigma$}
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{figs/fig_prop1.pdf}
+\caption{\Cref{prop:lbs}: the volume LBS keeps for a Gaussian with weights $(1-w,w)$ on two bones at relative angle
+$\theta$. Halfway between two bones ($w=\tfrac12$) a half-turn removes all volume.}\label{fig:prop1}
+\end{figure}
+
+\subsection{C1: Rigid Dual-Quaternion Skinning of $\mu$ and $\Sigma$}
 Each bone transform becomes a unit dual quaternion $\hat q_j$. We blend $\hat b_i=\sum_j w_{ij}s_{ij}\hat q_j/\|\cdot\|$,
-with $s_{ij}=\pm1$ aligning each bone to the hemisphere of the max-weight bone, and convert back to
-$(\tilde R_i,\tilde t_i)\in SE(3)$:
+with $s_{ij}=\pm1$ aligning each bone to the hemisphere of the max-weight bone (a quaternion and its negative are the
+same rotation), and convert back to a rigid motion $(\tilde R_i,\tilde t_i)\in SE(3)$:
 \[\mu_i'=\tilde R_i\mu_i+\tilde t_i,\qquad \Sigma_i'=\tilde R_i\Sigma_i\tilde R_i^\top .\]
 \begin{proposition}\label{prop:dqs}
 $\det\Sigma_i'=\det\Sigma_i$: DQS preserves every Gaussian's volume exactly.
 \end{proposition}
-Both blends of GauHuman's deformation (inverse and forward) are replaced, so the composite map is rigid per Gaussian.
-Unit tests check Prop.~\ref{prop:lbs} in closed form, DQS rigidity, single-bone agreement with LBS, and antipodal
-sign invariance (52 tests).
+This follows from $\det\tilde R_i=1$. Both blends in GauHuman's deformation (inverse and forward) are replaced, so the
+composite map is rigid per Gaussian. Unit tests check \cref{prop:lbs} in closed form, DQS rigidity, agreement with LBS
+for a single bone, and sign invariance (52 tests).
 
-\subsection{C2: learned LBS$\leftrightarrow$DQS blend field}
-DQS bulges at bends, while LBS collapses at twists. A coordinate MLP $\beta(x)\in[0,1]$ over canonical space mixes them:
-$\mu'=(1-\beta)\mu^\mathrm{LBS}+\beta\mu^\mathrm{DQS}$ and $M^\beta=(1-\beta)M+\beta\tilde R$, with
-$\Sigma'=M^\beta\Sigma M^{\beta\top}$. A field is smooth by construction and needs no bookkeeping under densification.
-It is graphics' ``weight-blended'' skinning, learned instead of painted. It starts at $\beta=\tfrac12$: at a logit of
-$-4$ (start from LBS) the sigmoid gradient was too small for $\beta$ to move in a smoke test (decision logged before any
-real run; the $-4$ start is in the sensitivity runs).
+\subsection{C2: Learned LBS$\leftrightarrow$DQS Blend Field}
+DQS bulges at bends, while LBS collapses at twists (\cref{fig:toy}). A small coordinate MLP $\beta(x)\in[0,1]$ over
+canonical space mixes them per Gaussian: $\mu'=(1-\beta)\mu^\mathrm{LBS}+\beta\mu^\mathrm{DQS}$ and
+$M^\beta=(1-\beta)M+\beta\tilde R$, with $\Sigma'=M^\beta\Sigma M^{\beta\top}$. A field is smooth by construction and
+needs no bookkeeping when Gaussians are split or merged. It is graphics' ``weight-blended'' skinning, learned from the
+video instead of painted by an artist. It starts at $\beta=\tfrac12$: starting at a logit of $-4$ (pure LBS) made the
+sigmoid gradient too small for $\beta$ to move in a smoke test (decision logged before any real run; the $-4$ start is
+in the sensitivity runs).
 
-\subsection{C3: image-free regularisation at unseen poses}
-The photometric loss constrains only the training poses. We sample $\tilde\theta$ from a motion prior: the SMPLify
-8-component Gaussian mixture over body pose, fitted on CMU motion capture~\cite{bogo2016smplify}. The regulariser draws
-only from components $\{0,1,2,5,6,7\}$ (87\% of the mass); all test motions come from the held-out components $\{3,4\}$.
-We deform the canonical Gaussians (no rendering) and penalise
+\subsection{C3: Image-Free Regularisation at Unseen Poses}
+The photometric loss only constrains the poses in the video. We sample extra poses $\tilde\theta$ from a motion prior:
+the SMPLify 8-component Gaussian mixture over body pose, fitted on CMU motion capture~\cite{bogo2016smplify}. The
+regulariser draws only from components $\{0,1,2,5,6,7\}$ (87\% of the mass); all test motions come from the held-out
+components $\{3,4\}$. We deform the canonical Gaussians to $\tilde\theta$ (no rendering) and penalise
 \begin{align*}
 \mathcal L_\mathrm{iso}&=\tfrac1{|E|}\textstyle\sum_{(i,k)\in E}\rho\!\left(\frac{\|\mu_i'-\mu_k'\|-\|\mu_i-\mu_k\|}{\|\mu_i-\mu_k\|}\right),\\
 \mathcal L_\mathrm{vol}&=\tfrac1N\textstyle\sum_i\big(\log|\det M_i^\beta(\tilde\theta)|\big)^2,
 \end{align*}
-with $E$ the canonical 8-NN graph (rebuilt after every densification) and $\rho$ Charbonnier.
-$\mathcal L_\mathrm{vol}\equiv0$ for pure DQS. The total loss is
+with $E$ the canonical 8-nearest-neighbour graph (rebuilt after every densification) and $\rho$ the Charbonnier
+penalty. In plain words: neighbours should stay the same distance apart, and no Gaussian should grow or shrink, in
+poses the camera never saw. $\mathcal L_\mathrm{vol}\equiv0$ for pure DQS. The total loss is
 $\mathcal L_\mathrm{GauHuman}+\lambda_\mathrm{iso}\mathcal L_\mathrm{iso}+\lambda_\mathrm{vol}\mathcal L_\mathrm{vol}$
 with $\lambda_\mathrm{iso}=0.1$, $\lambda_\mathrm{vol}=0.01$, fixed before any test run.
 
-\section{Experimental setup}
+\section{Experimental Setup}
 \textbf{Baseline.} GauHuman @\texttt{732ec0d}, unchanged, with its own metric code (PSNR, SSIM,
 LPIPS-VGG$\times10^3$). We only add \texttt{cuda.synchronize()} so FPS measures GPU time, and a byte-identical fix for
-a Pillow API removed in v13. We also found and fixed a bug in GauHuman's rasterizer: a missing pair of braces in the
-backward pass reads the depth/alpha gradients of padding pixels outside the image. This is harmless at $512^2$ (ZJU,
-synthetic) but crashes training at random when the image size is not a multiple of the 16-pixel tile
-(People-Snapshot, $540^2$). The fix leaves every in-image value unchanged. All variants share one schedule: GauHuman's 1200
-iterations on synthetic data, 2000 on People-Snapshot.
+a Pillow API removed in v13. We also found and fixed a bug in GauHuman's rasterizer (Appendix~\ref{app:bug}): it crashed
+training at random on People-Snapshot. All variants share one schedule: GauHuman's 1200 iterations on synthetic data
+and 2000 on People-Snapshot.
+
 \textbf{Variants} (pre-registered): B0 GauHuman (LBS); B1 quaternion-averaged rotations~\cite{skinning_gs}; A1 DQS;
 A2 LBS + $\mathcal L_\mathrm{iso}$ at training poses (3DGS-Avatar style); A3 LBS + $\mathcal L_\mathrm{iso}$ at
-motion-prior poses; A3n LBS + $\mathcal L_\mathrm{iso}$ at training poses + $\mathcal N(0,0.1)$ noise; A4 DQS + A3;
-A6 full method (blend + iso + vol at prior poses); A7 A6 with training poses.
-\textbf{Data.} Three synthetic subjects (random SMPL shapes with SMPL's pose correctives, procedural texture, licence-free)
-with 3D ground truth: trained from one monocular camera on a prior-sampled motion (100 frames, $512^2$), tested on
-4 held-out motions (48 frames) from 8 orbit views. Motions join key poses (1\,s apart) by per-joint slerp.
-\textbf{Real video:} People-Snapshot~\cite{peoplesnapshot} (4 subjects, monocular, $540^2$) with the novel-pose
-train/test split and Anim-NeRF-refined SMPL fits~\cite{animnerf} that 3DGS-Avatar~\cite{3dgsavatar} and
-InstantAvatar~\cite{instantavatar} use. We also run the dataset's original fits. Metrics follow 3DGS-Avatar's evaluator:
-full frame, black background, and LPIPS-AlexNet as computed in its code release, beside GauHuman's LPIPS-VGG.
-\textbf{Metrics.} E4: PSNR/SSIM/LPIPS on held-out motions; Chamfer distance to the GT mesh (Gaussian centres with
-$\alpha>0.5$), overall and within 10\,cm of shoulders, elbows, wrists, hips and knees. E5 (20 held-out motions, no
-images): median neighbour drift with $k{=}16$ (training uses $k{=}8$), tear rate (share of edges stretched by $>50\%$),
-per-part volume deviation $|1-V'/V|$, hole rate. E6: elbow, knee and shoulder twist/bend sweeps $0$--$180^\circ$:
-mean $|\det M|$ in the joint region and centre radius about the bone.
+motion-prior poses; A3n LBS + $\mathcal L_\mathrm{iso}$ at training poses + $\mathcal N(0,0.1)$ pose noise; A4 DQS +
+A3; A6 full method (blend + iso + vol at prior poses); A7 A6 with training poses. Each comparison changes one thing:
+A1 vs B0 isolates C1, A3 vs A2 isolates where the poses come from, A6 vs A4 isolates C2.
+
+\textbf{Data.} \emph{Synthetic:} three subjects (random SMPL shapes with SMPL's pose correctives, procedural texture,
+licence-free) with 3D ground truth, trained from one monocular camera on a prior-sampled motion (100 frames, $512^2$)
+and tested on 4 held-out motions (48 frames) from 8 orbit views. Motions join key poses (1\,s apart) by per-joint slerp.
+This plays the role of the brief's Blender-rigged character: the subject is rigged to the SMPL skeleton and posed
+directly, so the true mesh of every frame is exact rather than exported.
+\emph{Real video:} People-Snapshot~\cite{peoplesnapshot} (4 subjects turning in front of a fixed camera, $540^2$) with
+the novel-pose train/test split and the Anim-NeRF-refined SMPL fits~\cite{animnerf} that 3DGS-Avatar~\cite{3dgsavatar}
+and InstantAvatar~\cite{instantavatar} use; we also run the dataset's original fits. Metrics follow 3DGS-Avatar's
+evaluator: full frame, black background, and LPIPS-AlexNet computed as in its code release, next to GauHuman's
+LPIPS-VGG.
+
+\textbf{Metrics.} E4: PSNR/SSIM/LPIPS on held-out motions; Chamfer distance to the ground-truth mesh (Gaussian centres
+with $\alpha>0.5$), overall and within 10\,cm of shoulders, elbows, wrists, hips and knees. E5 (20 held-out motions, no
+images needed): median neighbour drift with $k{=}16$ (training uses $k{=}8$), tear rate (share of neighbour edges
+stretched by more than 50\%), per-part volume deviation $|1-V'/V|$, and hole rate. E6: elbow, knee and shoulder
+twist/bend sweeps from $0$ to $180^\circ$, reporting mean $|\det M|$ in the joint region ($V$) and the centre radius
+about the bone ($r$); 1 means preserved.
+
 \textbf{Fairness.} Drift is close to what $\mathcal L_\mathrm{iso}$ optimises, so we lead with metrics never used in
-training (GT Chamfer, PSNR, holes) and measure drift with a different $k$ on held-out motions.
+training (ground-truth Chamfer, PSNR, holes) and measure drift with a different $k$ on held-out motions.
 \textbf{Compute.} One RTX 4060 Ti (16\,GB). Every train, render and evaluation step logs
 \texttt{torch.cuda.max\_memory\_allocated}, wall-clock and GPU-hours to \texttt{results/runs.csv}.
 
 \section{Results}
-\begin{table}[t]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{Held-out motions on 3 synthetic subjects (seed 0, mean). PSNR/LPIPS$^*$: rendered test views. CD: Chamfer to
-GT (cm). Tear: \% of 16-NN edges stretched $>50\%$. $V_{180}$, $r_{180}$: joint volume and centre radius at a
-$180^\circ$ elbow twist (1 = preserved).}\label{tab:main}
+\subsection{Synthetic Subjects with 3D Ground Truth}
+\begin{table}[!t]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Held-out motions on 3 synthetic subjects (seed 0, mean). PSNR/LPIPS$^*$ (VGG$\times10^3$): rendered test
+views. CD: Chamfer to ground truth (cm). Tear: \% of 16-NN edges stretched $>50\%$. $V_{180}$, $r_{180}$: joint
+volume and centre radius at a $180^\circ$ elbow twist (1 = preserved).}\label{tab:main}
 \resizebox{\linewidth}{!}{\begin{tabular}{lcccccc}\toprule
  & PSNR$\uparrow$ & LPIPS$^*\downarrow$ & CD$\downarrow$ & CD$_\mathrm{jnt}\downarrow$ & Tear$\downarrow$ & $V_{180}$ / $r_{180}$\\\midrule
 B0 GauHuman & \textbf{33.12} & 14.05 & \textbf{1.123} & \textbf{1.212} & 1.54 & 0.25 / 0.50\\
@@ -156,41 +241,24 @@ A6 full & 33.02 & 13.95 & 1.182 & 1.361 & 0.28 & 0.44 / 0.74\\
 A7 full@train & 33.01 & 13.98 & 1.181 & 1.366 & 0.26 & 0.38 / 0.67\\\bottomrule
 \end{tabular}}\end{table}
 
-\begin{table}[t]\centering\small\setlength{\tabcolsep}{4pt}
-\caption{B0 vs A6 over 3 seeds $\times$ 3 subjects (mean $\pm$ std over seeds of the subject mean).}\label{tab:seeds}
-\begin{tabular}{lcccc}\toprule
- & PSNR & CD$_\mathrm{jnt}$ (cm) & mean drift & $|1-V|$\\\midrule
-B0 & 33.17$\pm$0.05 & 1.201$\pm$0.011 & 0.081 & 0.038\\
-A6 & 33.04$\pm$0.03 & 1.351$\pm$0.009 & 0.049 & 0.024\\\bottomrule
-\end{tabular}\end{table}
-
-\begin{figure}[t]\centering
-\includegraphics[width=\linewidth]{figs/l_elbow_twist.png}
-\caption{Mean $|\det M|$ in the left-elbow region of trained avatars vs twist angle. LBS variants follow the shape of
-Prop.~\ref{prop:lbs} (dashed: $w=\tfrac12$, the worst case; real weights are spread, so the curve is shallower).
-DQS variants stay at 1. The learned blend (A6) sits between.}\label{fig:twist}
-\end{figure}
-
 \textbf{Image quality is preserved} (\cref{tab:main}): all variants lie within 0.15\,dB PSNR and 0.35 LPIPS$^*$ of
-GauHuman. Over seeds (\cref{tab:seeds}), A6 is 0.12\,dB below B0, larger than the seed spread (0.05) but small.
-\textbf{Prop.~\ref{prop:lbs} holds on trained avatars} (\cref{fig:twist}): at $180^\circ$ LBS keeps 25\% of the elbow
-volume and pulls Gaussian centres to 50\% of their radius. DQS keeps the volume exactly (Prop.~\ref{prop:dqs}) but
-bulges the centres outwards ($r_{180}=1.15$), the known DQS artefact. B1's quaternion averaging fixes the covariance
-volume but not the centres ($r_{180}=0.50$): the collapse is in the means, which only rigid mean skinning fixes.
-The learned blend lands between ($V_{180}=0.44$, $r_{180}=0.74$).
+GauHuman. Over seeds (\cref{tab:seeds} in the appendix), A6 is 0.12\,dB below B0, more than the seed spread (0.05) but small.
+\textbf{\Cref{prop:lbs} holds on trained avatars} (\cref{fig:twist} in the appendix): at $180^\circ$ LBS keeps 25\% of
+the elbow volume and pulls Gaussian centres to 50\% of their radius. DQS keeps the volume exactly (\cref{prop:dqs}) but
+pushes the centres outwards ($r_{180}=1.15$), the known DQS bulge. B1's quaternion averaging fixes the covariance volume
+but not the centres ($r_{180}=0.50$): the collapse is in the centres, which only rigid centre skinning fixes. The
+learned blend lands between ($V_{180}=0.44$, $r_{180}=0.74$), as in the toy example of \cref{fig:toy}.
 \textbf{The blend field chooses DQS at joints.} Mean $\beta$ is 0.27--0.34 per subject but 0.31--0.56 at elbows and
-knees: without supervision on where to use rigid skinning, the field raises it at the joints that twist.
-\textbf{Tears drop $5\times$.} The tear rate under held-out motions falls from 1.5\% to 0.25--0.32\% for every variant with
-$\mathcal L_\mathrm{iso}$; median drift falls by 35\%.
-\textbf{Cost.} 45 training runs plus rendering and evaluation took 3.31 GPU-hours. Peak allocated memory was 1.5\,GB for
-training and 3.4\,GB for any step, far below 16\,GB. Training takes 77\,s (B0) to 118\,s (A7); C3 adds about 30\%.
-Rendering speed is unchanged (470--600 FPS with GPU synchronisation).
+knees: with no supervision on where to use rigid skinning, the field raises it at the joints that twist.
+\textbf{Tears drop $5\times$} (\cref{fig:motion}). The tear rate under held-out motions falls from 1.5\% to
+0.25--0.32\% for every variant with $\mathcal L_\mathrm{iso}$; median drift falls by 35\%.
 
-\begin{table}[t]\centering\small\setlength{\tabcolsep}{3pt}
+\subsection{Real Video: People-Snapshot}
+\begin{table}[!t]\centering\small\setlength{\tabcolsep}{3pt}
 \caption{People-Snapshot novel-pose test frames, Anim-NeRF-refined poses, mean of 4 subjects (seed 0, 2000
-iterations). LPIPS$^\mathrm{A}$: AlexNet$\times10^3$ as in 3DGS-Avatar's evaluator. Tear and drift: 20 held-out
-motions (no images). Published rows are copied from~\cite{3dgsavatar}; per-subject numbers and the original-pose
-run are in \texttt{results/real/}.}\label{tab:real}
+iterations). LPIPS$^\mathrm{A}$: AlexNet$\times10^3$ as in 3DGS-Avatar's evaluator. Tear (\%) and median drift: 20
+held-out motions (no images). Published rows are copied from~\cite{3dgsavatar}. Per subject: \cref{tab:psr_full}.}
+\label{tab:real}
 \resizebox{\linewidth}{!}{\begin{tabular}{lcccccc}\toprule
  & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$^\mathrm{A}\downarrow$ & Tear$\downarrow$ & Drift$\downarrow$ & $V_{180}$ / $r_{180}$\\\midrule
 3DGS-Avatar~\cite{3dgsavatar} & \textbf{32.06} & .9659 & \textbf{18.64} & -- & -- & --\\
@@ -206,55 +274,137 @@ A6 full & 31.52 & .9616 & 28.57 & 0.34 & \textbf{.028} & 0.54 / 0.82\\
 A7 full@train & \textbf{31.60} & .9617 & 28.58 & 0.36 & .031 & 0.52 / 0.75\\\bottomrule
 \end{tabular}}\end{table}
 
-\textbf{Real video} (\cref{tab:real}). There is no 3D ground truth, so this tests image quality and motion robustness
-only. All nine variants lie within 0.12\,dB PSNR and 0.6 LPIPS$^\mathrm{A}$ of each other. Our GauHuman baseline is
-0.54\,dB PSNR below the published 3DGS-Avatar but 3\,dB above InstantAvatar; its LPIPS is clearly worse (28.7 vs 18.6).
-3DGS-Avatar trains far longer and adds a non-rigid deformation network; we keep GauHuman's 2000-iteration schedule
-(3--5 minutes per run) and a gender-neutral SMPL. The refined poses matter more than any skinning change: with the
-dataset's original fits B0 drops to 30.99\,dB and 39.3 LPIPS$^\mathrm{A}$, and the variants compare the same way.
-The motion results repeat the synthetic ones and are larger: every $\mathcal L_\mathrm{iso}$ variant cuts the tear rate
-$5$--$6\times$ (1.99\%$\to$0.32--0.39\%) and median drift by 36--43\%, at no PSNR cost (A6$-$B0: $-0.02$ to $+0.02$\,dB
-per subject). The volume picture is the same as \cref{fig:twist}: LBS keeps 26\% at a $180^\circ$ twist, DQS 100\%, and
-the blend 54\% (mean $\beta=0.55$). 72 runs (9 variants, 4 subjects, both pose sets) used 7.3 GPU-hours including crashed
-attempts, with peak 1.1\,GB in training.
+Real video has no 3D ground truth, so it tests image quality and motion robustness only (\cref{tab:real}).
+\textbf{Image quality.} All nine variants lie within 0.12\,dB PSNR and 0.6 LPIPS$^\mathrm{A}$ of each other. Our
+GauHuman baseline is 0.54\,dB PSNR below the published 3DGS-Avatar but 3\,dB above InstantAvatar; its LPIPS is clearly
+worse (28.7 vs 18.6). 3DGS-Avatar trains far longer and adds a non-rigid deformation network; we keep GauHuman's
+2000-iteration schedule (3--5 minutes per run) and a gender-neutral SMPL. The refined poses matter more than any
+skinning change: with the dataset's original fits, B0 drops to 30.99\,dB and 39.3 LPIPS$^\mathrm{A}$, and the variants
+compare the same way (\cref{tab:ps_full}).
+\textbf{Motion robustness} repeats the synthetic result and is larger (\cref{fig:motion}): every $\mathcal L_\mathrm{iso}$
+variant cuts the tear rate $5$--$6\times$ (1.99\%$\to$0.32--0.39\%) and median drift by 36--43\%, at no PSNR cost
+(A6$-$B0: $-0.02$ to $+0.02$\,dB per subject). The volume picture is the same as on synthetic data: LBS keeps 26\% at a
+$180^\circ$ twist, DQS 100\%, and the blend 54\% (mean $\beta=0.55$).
 
-\section{Ablations and discussion}
-\textbf{C1 alone (B0$\to$A1)} is free in image quality ($-0.05$\,dB) and fixes volume exactly, but raises joint Chamfer
-by 0.05\,cm through bulging. \textbf{C3 (A2, A3, A3n)}: all three pose sources give the same tear rate (0.25--0.28\%) and
-the same Chamfer. On synthetic data, our prediction that motion-prior poses beat training poses \emph{failed}: the
-synthetic training motion is itself sampled from the prior, so it already covers much of the test pose space. On
-People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}: A3 has lower median drift than A2,
-and A6 lower than A7, for all 4 subjects under both pose sets (16 of 16 paired comparisons; 0.002--0.005 each, about
-10\%), and A3 has the lower tear rate in all 8. Pose noise (A3n) lands in between. So prior sampling helps exactly when
-the training video's pose range is narrow, which is the case it was designed for. A stronger test would use disjoint
-motion datasets (e.g.\ AMASS subsets), which we could not obtain in time.
-\textbf{Isometry costs accuracy near joints.} Every $\mathcal L_\mathrm{iso}$ variant raises joint Chamfer by
-0.12--0.15\,cm (B0 1.20 vs A6 1.35, 15$\times$ the seed spread). Our pre-registered prediction of a Chamfer
-\emph{improvement} failed. The ground-truth skin itself stretches and compresses near joints (SMPL's pose correctives),
-so an isometry prior fights real deformation there. A part-aware variant (edges only within one body part) is the
-obvious next step; we did not run it, to keep the ablation pre-registered.
-\textbf{Blend (A4$\to$A6)} recovers 0.05\,cm of A4's joint Chamfer and halves its bulge, as designed.
-\textbf{Sensitivity} (subject 0): $\lambda\times\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021, and $k\in\{4,16\}$ and
-the $\beta$ start change it by $<0.002$. The sweep's motion metrics turned out to use the test motions, so it was used
-\emph{only} as a sensitivity analysis; the $\lambda$ values stayed at their pre-registered defaults.
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig_motion.pdf}
+\caption{\textbf{Motion robustness on all three datasets} (20 held-out motions, mean over subjects). Variants without
+$\mathcal L_\mathrm{iso}$ (B0, B1, A1) tear 1.4--2.0\% of neighbour edges; every variant with it (grey band) tears
+0.25--0.41\%. Skinning alone (A1 DQS) does not reduce tears, so the gain comes from C3.}\label{fig:motion}
+\end{figure*}
+
+\textbf{Cost.} The 45 synthetic runs took 3.31 GPU-hours (training 77\,s for B0 to 118\,s for A7; C3 adds about 30\%),
+the 72 People-Snapshot runs 7.3 GPU-hours including crashed attempts. Peak memory: 1.5\,GB in training, 3.4\,GB in any
+step. Rendering speed is unchanged (470--600 FPS, GPU-synchronised), and every model stays far below the brief's
+200k-Gaussian budget (10--18k Gaussians after densification, all variants and datasets).
+
+\section{Ablations and Discussion}\label{sec:ablations}
+\textbf{C1 alone (B0$\to$A1)} is free in image quality ($-0.05$\,dB) and fixes volume exactly, but raises joint
+Chamfer by 0.05\,cm through bulging, and does not reduce tears (\cref{fig:motion}).
+
+\textbf{C3: where should the extra poses come from (A2, A3, A3n)?} On synthetic data all three pose sources give the
+same tear rate (0.25--0.28\%) and the same Chamfer, so our prediction that motion-prior poses beat training poses
+\emph{failed} there. The synthetic training motion is itself sampled from the prior, so it already covers much of the
+test pose space. On People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}
+(\cref{fig:paired} in the appendix): A3 has lower median drift than A2, and A6 lower than A7, for all 4 subjects under both pose sets
+(16 of 16 paired comparisons; 0.002--0.005 each, about 10\%), and A3 has the lower tear rate in all 8. Pose noise (A3n)
+lands in between. So prior sampling helps exactly when the training video's pose range is narrow, which is the case it
+was designed for.
+
+\textbf{Isometry costs accuracy near joints} (\cref{fig:tradeoff}). Every $\mathcal L_\mathrm{iso}$ variant raises
+joint Chamfer by 0.12--0.15\,cm (B0 1.20 vs A6 1.35, 15$\times$ the seed spread), so our pre-registered prediction of a
+Chamfer \emph{improvement} failed. The ground-truth skin itself stretches and compresses near joints (SMPL's pose
+correctives), so an isometry prior fights real deformation there. A part-aware variant (edges only within one body
+part) is the obvious next step; we did not run it, to keep the ablation pre-registered.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{figs/fig_tradeoff.pdf}
+\caption{\textbf{The trade-off on synthetic data.} Isometry moves every variant left (far fewer tears) and up (larger
+3D error near joints). The blend field (A6) recovers part of DQS's error (A4).}\label{fig:tradeoff}
+\end{figure}
+
+\textbf{Blend (A4$\to$A6)} recovers 0.05\,cm of A4's joint Chamfer and halves its bulge, as designed. Results are
+stable to $\lambda$, $k$ and the $\beta$ start (Appendix~\ref{app:sens}).
 
 \section{Limitations}
 (1) \textbf{Real video is People-Snapshot only, one seed.} The ZJU-MoCap licence request did not complete in time, so
 GauHuman's published ZJU split (PSNR 31.34) is not reproduced; the code supports it (\texttt{make\_splits.py}).
 Real video has no 3D ground truth, so the joint-accuracy cost of $\mathcal L_\mathrm{iso}$ is measured on synthetic
 data only. We did not tune GauHuman's schedule for People-Snapshot, which explains part of the gap to 3DGS-Avatar.
-(2) The synthetic GT is SMPL, which is itself LBS plus learned correctives; it favours LBS-like deformation.
-(3) The train/test pose separation uses mixture components, weaker than disjoint datasets.
+(2) The synthetic ground truth is SMPL, which is itself LBS plus learned correctives; it favours LBS-like deformation.
+(3) The train/test pose separation uses mixture components, weaker than disjoint motion datasets (e.g.\ AMASS subsets).
 (4) Held-out motions are moderate: no variant produces holes, so the hole metric does not separate them.
 
 \section{Reproducibility}
-The repository holds every script, the frozen configuration and all logs (\texttt{results/}). \texttt{tools/ps2\_server.sh}
-rebuilds the environment and runs the whole study unattended; the Kaggle notebook runs it on a T4.
-\texttt{tools/ps2\_psr2.sh} and \texttt{ps2\_finalize.sh} run the People-Snapshot study and write
-\texttt{results/real/} (\texttt{lpips\_alex.py} recomputes 3DGS-Avatar's LPIPS from the saved renders).
-SMPL, the SMPLify prior, People-Snapshot and the Anim-NeRF poses need the user's own licence or download; nothing
-licensed is redistributed.
+The repository holds every script, the frozen configuration and all logs (\texttt{results/}).
+\texttt{tools/ps2\_server.sh} rebuilds the environment and runs the synthetic study unattended;
+\texttt{tools/ps2\_psr2.sh} and \texttt{ps2\_finalize.sh} run the People-Snapshot study and write \texttt{results/real/}
+(\texttt{lpips\_alex.py} recomputes 3DGS-Avatar's LPIPS from the saved renders). \texttt{tools/make\_report\_figs.py}
+redraws every figure and appendix table of this report from the committed CSVs. The Kaggle notebook runs the pipeline
+on a T4; its default smoke mode needs no licensed data. SMPL, the SMPLify prior, People-Snapshot and the Anim-NeRF
+poses need the user's own licence or download; nothing licensed is redistributed.
 
-\bibliographystyle{plain}
+\section{Conclusion}
+LBS provably shrinks Gaussians at twisting joints, and rigid DQS skinning removes that exactly. On both synthetic and
+real video, the image-free isometry loss cuts tears under unseen motion $5$--$6\times$ without changing image quality,
+and on real video it works best when its poses come from a motion prior. The price is lower 3D accuracy near joints,
+which points to part-aware rigidity as the next step.
+
+\bibliographystyle{IEEEtran}
 \bibliography{refs}
+
+\appendices
+\section{Per-Subject Real-Video Results}
+\input{appendix_tables.tex}
+\Cref{tab:psr_full,tab:ps_full} give every variant per subject. With refined poses, 3DGS-Avatar leads on PSNR and
+LPIPS$^\mathrm{A}$ for every subject, and our nine variants are within 0.3\,dB of each other on each subject. The pose
+fits matter a lot per subject: the mean PSNR gain of the refined poses (+0.5\,dB for B0) hides $-3.0$\,dB on female-3
+and $+0.4$ to $+2.4$\,dB on the others, while LPIPS$^\mathrm{A}$ improves on all four subjects.
+
+\section{Seed Spread and Paired Pose-Source Comparisons}
+\Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 16 paired
+pose-source comparisons on People-Snapshot behind \cref{sec:ablations}.
+\begin{table}[!h]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{B0 vs A6 over 3 seeds $\times$ 3 subjects (mean $\pm$ std over seeds of the subject mean).}\label{tab:seeds}
+\begin{tabular}{lcccc}\toprule
+ & PSNR & CD$_\mathrm{jnt}$ (cm) & mean drift & $|1-V|$\\\midrule
+B0 & 33.17$\pm$0.05 & 1.201$\pm$0.011 & 0.081 & 0.038\\
+A6 & 33.04$\pm$0.03 & 1.351$\pm$0.009 & 0.049 & 0.024\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[!h]\centering
+\includegraphics[width=\linewidth]{figs/fig_paired.pdf}
+\caption{\textbf{Motion-prior poses beat training poses on real video.} Each line is one People-Snapshot subject under
+one pose set; every one of the 16 lines goes down.}\label{fig:paired}
+\end{figure}
+
+\section{Joint Sweeps on Trained Avatars}
+\Cref{fig:twist} measures \cref{prop:lbs} on the trained synthetic avatars rather than the toy limb: each joint is
+swept from $0$ to $180^\circ$ and we average $|\det M|$ over the Gaussians near it.
+\begin{figure}[!h]\centering
+\includegraphics[width=0.49\linewidth]{figs/l_elbow_twist.png}\hfill
+\includegraphics[width=0.49\linewidth]{figs/l_elbow_bend.png}\\[1mm]
+\includegraphics[width=0.49\linewidth]{figs/l_knee_twist.png}\hfill
+\includegraphics[width=0.49\linewidth]{figs/l_shoulder_twist.png}
+\caption{Mean $|\det M|$ in the joint region of trained synthetic avatars vs angle: left elbow twist and bend (top),
+left knee and shoulder twist (bottom). LBS variants follow the shape of \cref{prop:lbs} (dashed: $w=\tfrac12$, the
+worst case; real weights are spread, so the curves are shallower). DQS variants stay at 1, and the learned blend (A6)
+sits between.}\label{fig:twist}
+\end{figure}
+
+\section{Sensitivity}\label{app:sens}
+On synthetic subject 0, scaling both $\lambda$ by $\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021; $k\in\{4,16\}$
+and starting $\beta$ at a logit of $-4$ change it by less than 0.002. The sweep's motion metrics turned out to use the
+test motions, so it was used \emph{only} as a sensitivity analysis; the $\lambda$ values stayed at their pre-registered
+defaults.
+
+\section{The Rasterizer Bug in the Baseline}\label{app:bug}
+Training on People-Snapshot crashed at random with ``CUDA illegal memory access''; retries did not help. With the
+rasterizer's debug checks on, the fault was in the backward pass (\texttt{renderCUDA} in
+\texttt{cuda\_rasterizer/backward.cu}). A missing pair of braces after \texttt{if (inside)} meant only the colour
+gradient read was guarded; the depth and alpha gradient reads ran for every thread, including the padding pixels of
+the last 16-pixel tile, and read past the end of the buffers. At $512^2$ (ZJU-MoCap, our synthetic data) there are no
+padding pixels, so GauHuman's own benchmarks never trigger it; at $540^2$ they do. Adding the braces leaves every
+in-image value unchanged, so runs that finished before the fix stay valid. A configuration that had failed three
+attempts in a row then succeeded twice.
+
 \end{document}

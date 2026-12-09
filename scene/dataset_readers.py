@@ -564,8 +564,8 @@ def readCamerasZJUMoCapRefine(path, output_view, white_background, image_scaling
     if frames is not None:
         frame_ims = [annots['ims'][f] for f in frames]
         pose_num = len(frames)
-    else:
-        frame_ims = frame_ims
+    else:   # GauHuman's own frame selection (unchanged from 732ec0d)
+        frame_ims = annots['ims'][pose_start:pose_start + pose_num * pose_interval][::pose_interval]
     cams = annots['cams']
     ims = np.array([
         np.array(ims_data['ims'])[output_view]

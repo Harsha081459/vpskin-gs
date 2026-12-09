@@ -45,7 +45,11 @@ python tools/clean_smpl.py basicModel_neutral_lbs_10_207_0_v1.0.0.pkl assets/SMP
 python tools/make_gmm_motions.py --gmm gmm_08.pkl --out data/poses   # AS REPORTED: SMPLify prior; reg components {0,1,2,5,6,7}, test {3,4}
 # or: python tools/make_pose_bank.py --amass_root /path/AMASS --out data/poses   # reg: CMU | test: ACCAD, BMLmovi
 for i in 0 1 2; do python tools/make_synthetic.py --smpl assets/SMPL_NEUTRAL.pkl --motions data/poses --out data/synthetic/subj$i --seed $i; done
-ln -s /path/zju_mocap_refine data/zju_mocap_refine && python tools/make_splits.py --zju_root data/zju_mocap_refine
+# ZJU-MoCap: request access with the dataset form (Neural Body / zju3dv). You receive a Drive folder with
+# CoreView_377.tar.gz ... CoreView_394.tar.gz. Unpack each and lay it out the way GauHuman's reader expects:
+for s in 377 386 387 392 393 394; do tar xzf CoreView_$s.tar.gz -C /path/raw && \
+  python tools/zju_prepare.py --src /path/raw/CoreView_$s --dst data/zju_mocap_refine/my_$s; done
+python tools/make_splits.py --zju_root data/zju_mocap_refine --out configs/splits
 python tools/prep_peoplesnapshot.py --root /path/people_snapshot_public --subject female-3-casual --out data/people_snapshot/female-3-casual
 # People-Snapshot with the Anim-NeRF-refined SMPL fits used by 3DGS-Avatar / InstantAvatar (per-frame npz from the
 # Google Drive folder linked in 3DGS-Avatar's README), merged into one pose file per subject:

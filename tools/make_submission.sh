@@ -12,7 +12,9 @@ cp report/report.pdf "$STAGE/$NAME/VPSkin_report.pdf"
 cp notebooks/vpskin_kaggle.ipynb "$STAGE/$NAME/"
 cp -r results "$STAGE/$NAME/results"
 cat > "$STAGE/$NAME/README_SUBMISSION.md" <<MD
-# VP-Skin (AID 836, Problem Statement 2): Harsha Vardhan Doppalapudi
+# VP-Skin (AID 836, Problem Statement 2)
+
+Team: Harsha Vardhan D (BT2024106), Vishal Sriram K (BT2024026), IIIT Bangalore.
 
 | Deliverable | Where |
 |---|---|
@@ -22,8 +24,9 @@ cat > "$STAGE/$NAME/README_SUBMISSION.md" <<MD
 | Code snapshot | \`code/\` (same commit as above) |
 | Results (tables, per-run CSV, cost log, figures) | \`results/\` |
 
-Reproduce: see \`code/README.md\` (one command: \`bash tools/ps2_server.sh\`; People-Snapshot: \`tools/ps2_psr2.sh\` then \`tools/ps2_finalize.sh\`).
-Licensed data (SMPL, SMPLify prior, People-Snapshot, Anim-NeRF poses) is not included; the README says where to get it.
+Reproduce: see \`code/README.md\` (one command: \`bash tools/ps2_server.sh\`; People-Snapshot: \`tools/ps2_psr2.sh\` then \`tools/ps2_finalize.sh\`;
+ZJU-MoCap: \`tools/zju_prepare.py\` then \`tools/ps2_zju.sh\`).
+Licensed data (SMPL, SMPLify prior, People-Snapshot, Anim-NeRF poses, ZJU-MoCap) is not included; the README says where to get it.
 MD
 ( cd "$STAGE" && rm -f "$OUT/$NAME.zip" && python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', '.', sys.argv[2])" "$OUT/$NAME" "$NAME" )
 python - "$OUT/$NAME.zip" <<'PY'
