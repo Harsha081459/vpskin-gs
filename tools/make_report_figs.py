@@ -147,6 +147,9 @@ def fig_motion(syn, psr, ps, zju):
         axs[0, 0].legend(loc="upper center", bbox_to_anchor=anchor, ncol=ncol, frameon=False, columnspacing=1.2,
                          handlelength=1.2)
         fig.savefig(os.path.join(OUT, out))
+        if out == "fig_motion.pdf":
+            os.makedirs(os.path.join(ROOT, "results", "readme"), exist_ok=True)
+            fig.savefig(os.path.join(ROOT, "results", "readme", "tears.png"), dpi=250, facecolor="white")
         plt.close(fig)
 
 
@@ -219,6 +222,8 @@ def fig_qualitative():
                 ax.text(0.97, 0.03, f"tears {100 * info[v]['tear_' + tag]:.1f}%", transform=ax.transAxes, ha="right",
                         va="bottom", fontsize=5.5, color="white")
     fig.savefig(os.path.join(OUT, "fig_qualitative.pdf"), dpi=400)
+    os.makedirs(os.path.join(ROOT, "results", "readme"), exist_ok=True)
+    fig.savefig(os.path.join(ROOT, "results", "readme", "avatars.png"), dpi=300, facecolor="white")
     plt.close(fig)
 
 
