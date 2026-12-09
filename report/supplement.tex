@@ -17,6 +17,9 @@
 \renewcommand{\topfraction}{0.95}\renewcommand{\dbltopfraction}{0.95}\renewcommand{\bottomfraction}{0.9}
 \renewcommand{\textfraction}{0.03}\renewcommand{\floatpagefraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.9}
 \setcounter{topnumber}{4}\setcounter{dbltopnumber}{4}\setcounter{totalnumber}{6}
+\makeatletter
+\newcommand{\tableinput}[1]{\@@input #1 }  % plain \input breaks before \bottomrule
+\makeatother
 \begin{document}
 \title{VP-Skin: Supplementary Material}
 \author{
@@ -68,6 +71,8 @@ one pose set, or one ZJU-MoCap subject; every one of the 28 lines goes down.}\la
 Chamfer distance (Sec.~VII of the main report). The off-surface share of the post-hoc runs does not depend on the 3\,cm
 threshold: 7.3 / 2.3 / 0.1\% of B0's Gaussians lie more than 2 / 3 / 5\,cm from the true surface, against 13.6 / 5.8 /
 1.0\% for A3 and 13.6 / 5.6 / 0.9\% for A6 (\texttt{results/synthetic\_posthoc/}, \texttt{tools/eval\_stray.py}).
+\Cref{fig:posthoc} shows the post-hoc runs of the main report's Table~IV: weakening $\mathcal L_\mathrm{iso}$ moves along a
+trade-off curve, and the 20\% tolerance (A3t) lies below it. \Cref{tab:posthocfull} lists all of them.
 \begin{figure}[!tbp]\centering
 \includegraphics[width=\linewidth]{figs/fig_tradeoff.pdf}
 \caption{\textbf{The trade-off on synthetic data.} Isometry moves every variant left (far fewer tears) and up (larger
@@ -97,6 +102,18 @@ report shows the left panel.}\label{fig:motion_full}
 \caption{Prop.~1 of the main report: the volume LBS keeps for a Gaussian with weights $(1-w,w)$ on two bones at
 relative angle $\theta$. Halfway between two bones ($w=\tfrac12$) a half-turn removes all volume.}\label{fig:prop1}
 \end{figure}
+\begin{figure}[!tbp]\centering
+\includegraphics[width=\linewidth]{figs/fig_posthoc.pdf}
+\caption{\textbf{Reducing the cost of isometry} (3 synthetic subjects, seed 0). Line: A3 with the planned, $0.3\times$ and
+$0.1\times$ loss weight, and B0 (no loss). A3t keeps A3's tear rate with less 3D error on both measures. All strengths were
+measured on the test motions; none was chosen from them for the main results.}\label{fig:posthoc}
+\end{figure}
+\begin{table}[!tbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{All post-hoc runs (3 synthetic subjects, seed 0, RTX 4050); columns as in Table~IV of the main report.}\label{tab:posthocfull}
+\begin{tabular}{lcccc}\toprule
+ & PSNR$\uparrow$ & Tear$\downarrow$ & CD$_\mathrm{jnt}\downarrow$ & Off-surface$\downarrow$\\\midrule
+\tableinput{posthoc_table_full.tex}\bottomrule
+\end{tabular}\end{table}
 
 \section{Sensitivity}\label{app:sens}
 On synthetic subject 0, scaling both $\lambda$ by $\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021, a tear

@@ -10,6 +10,7 @@
 | A3v A3 + vol (post hoc) | – | – | – | – | – | – | – | – | – | – | 33.03 | 13.86 |
 | A3p A3, part-aware iso (post hoc) | – | – | – | – | – | – | – | – | – | – | 32.99 | 14.00 |
 | A6p Full, part-aware iso (post hoc) | – | – | – | – | – | – | – | – | – | – | 33.02 | 13.89 |
+| A3t A3, iso with 20% tolerance (post hoc) | – | – | – | – | – | – | – | – | – | – | 33.10 | 13.83 |
 
 ### T2 Animation & geometry (E4–E6, mean over subjects/datasets, seed 0)
 
@@ -21,19 +22,21 @@
 | A3v A3 + vol (post hoc) | 0.0029 | 0.0273 | 0.0375 | 0.0000 | 0.274 | 0.539 | 1.183 | 1.368 | 0.0566 |
 | A3p A3, part-aware iso (post hoc) | 0.0050 | 0.0277 | 0.0374 | 0.0000 | 0.261 | 0.521 | 1.170 | 1.333 | 0.0531 |
 | A6p Full, part-aware iso (post hoc) | 0.0053 | 0.0274 | 0.0254 | 0.0000 | 0.447 | 0.744 | 1.175 | 1.360 | 0.0576 |
+| A3t A3, iso with 20% tolerance (post hoc) | 0.0027 | 0.0377 | 0.0391 | 0.0000 | 0.246 | 0.499 | 1.138 | 1.300 | 0.0329 |
 
 ### T3 Cost (training runs)
 
 | Variant | runs | mean train time (s) | total GPU-h | peak VRAM (MB) |
 |---|---|---|---|---|
 | B0 | 3 | 357 | 0.298 | 1401 |
-| A3 | 3 | 594 | 0.495 | 1505 |
+| A3 | 9 | 355 | 0.888 | 1515 |
 | A6 | 3 | 288 | 0.240 | 1515 |
 | A3v | 3 | 233 | 0.194 | 1511 |
 | A3p | 3 | 233 | 0.194 | 1478 |
 | A6p | 3 | 282 | 0.235 | 1516 |
+| A3t | 3 | 223 | 0.186 | 1554 |
 
-All logged steps (train + render + eval): **3.63 GPU-h**, max peak VRAM **3389 MB** on NVIDIA GeForce RTX 4050 Laptop GPU.
+All logged steps (train + render + eval): **5.00 GPU-h**, max peak VRAM **3416 MB** on NVIDIA GeForce RTX 4050 Laptop GPU.
 
 
 

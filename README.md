@@ -16,7 +16,7 @@ Gaussian avatars look good in the poses of their training video, but tear apart 
 
 ![Tear rate of all nine variants on four test sets](results/readme/tears.png)
 
-**The cost:** the avatar is more coherent but less accurate. Joint error rises by 0.15 cm, and 5.6% instead of 2.3% of the Gaussians sit more than 3 cm off the true surface. In images the difference is small:
+**The cost:** the avatar is more coherent but less accurate. Joint error rises by 0.15 cm, and 5.6% instead of 2.3% of the Gaussians sit more than 3 cm off the true surface. A variant added later, which tolerates 20% stretch (A3t), keeps the tear reduction and removes 43% of the joint cost and 72% of the off-surface cost of the isometry loss (synthetic data, one seed). In images the difference is small:
 
 ![Rendered avatars: true surface, GauHuman, isometry at prior poses, full method](results/readme/avatars.png)
 
@@ -87,8 +87,9 @@ python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj
 python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants B0 A6 --seeds 1 2 $P
 python tools/run_experiments.py --datasets ps psr --variants all $P   # People-Snapshot: original / refined poses
 # post-hoc variants, added after the results above were known (A3v = A3 + L_vol; A3p / A6p = part-aware isometry;
-# A3t = isometry that ignores stretch below 20%, results pending; --iso_scale 0.1 = weaker loss):
-python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants A3v A3p A6p $P
+# A3t = isometry that ignores stretch below 20%; --iso_scale 0.1 = weaker loss):
+python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants A3v A3p A6p A3t $P
+python tools/run_experiments.py --datasets synthetic --subjects subj0 subj1 subj2 --variants A3 --iso_scale 0.1 $P   # and 0.3
 python tools/eval_stray.py -m output/synthetic/B0_subj0_s0 --motions data/poses/test_motions.npz   # per model: Gaussians far from the true surface
 python tools/make_qualitative.py --subject subj0 --variants B0 A3 A6   # renders for report Fig. 3
 python tools/lpips_alex.py output/ps output/psr           # adds LPIPS-AlexNet as in 3DGS-Avatar's evaluator
@@ -136,8 +137,11 @@ All 9 variants, seeds and cost: `results/synthetic_gmm/tables.md`. Over 3 seeds 
 | A3p = A3, part-aware | 32.99 | 0.50 | 1.333 | 5.3 |
 | A6 full | 33.01 | 0.29 | 1.364 | 5.6 |
 | A6p = A6, part-aware | 33.02 | 0.53 | 1.360 | 5.8 |
+| A3t = A3, 20% tolerance | **33.10** | **0.27** | 1.300 | 3.3 |
+| A3, 0.3× loss weight | 33.09 | 0.45 | 1.285 | 4.0 |
+| A3, 0.1× loss weight | 33.08 | 0.66 | 1.235 | 3.1 |
 
-The isometry loss makes the avatar more coherent (far fewer tears) but less accurate: more Gaussians leave the true surface.
+The isometry loss makes the avatar more coherent (far fewer tears) but less accurate: more Gaussians leave the true surface. Tolerating 20% stretch (A3t) keeps the tear rate and recovers part of the accuracy; its success rule was fixed before its first run.
 
 **Cost:** 45 training runs + rendering + evaluation = 3.31 GPU-h on one RTX 4060 Ti; peak allocated VRAM 1.5 GB (training), 3.4 GB (any step).
 

@@ -46,7 +46,8 @@ wrapper), verified on trained avatars; and (iii) dual-quaternion skinning (DQS) 
 covariances, which keeps that volume exactly, with a learned per-Gaussian LBS$\leftrightarrow$DQS blend. In a
 9-variant ablation fixed before any run, on synthetic subjects with 3D ground truth, the full method cuts tears under
 unseen motion $5.5\times$ at a 0.12\,dB image cost (3 seeds), but raises 3D error near joints by 0.15\,cm and leaves
-more Gaussians over 3\,cm off the true surface (5.6\% vs 2.3\%). On real video
+more Gaussians over 3\,cm off the true surface (5.6\% vs 2.3\%). A post-hoc fix that tolerates 20\% stretch keeps the tear
+reduction and removes 43\% of the joint cost of the isometry loss. On real video
 (People-Snapshot; ZJU-MoCap on GauHuman's split, our baseline 0.42\,dB below its published PSNR) image quality stays
 within 0.12\,dB of GauHuman, tears drop $4$--$5.8\times$, and motion-prior poses give lower drift than training poses
 in all 28 paired comparisons. Training never needs more than 1.5\,GB of GPU memory.
@@ -177,8 +178,8 @@ for a single bone, and sign invariance (53 tests).
 \subsection{C2: Learned LBS$\leftrightarrow$DQS Blend Field}
 DQS bulges at bends, while LBS collapses at twists (\cref{fig:toy}). A small coordinate MLP $\beta(x)\in[0,1]$ over
 canonical space mixes them per Gaussian: $\mu'=(1-\beta)\mu^\mathrm{LBS}+\beta\mu^\mathrm{DQS}$ and
-$M^\beta=(1-\beta)M+\beta\tilde R$, with $\Sigma'=M^\beta\Sigma M^{\beta\top}$. A field is smooth and needs no
-bookkeeping when Gaussians split; it is graphics' ``weight-blended'' skinning, learned instead of painted by an artist. It starts at $\beta=\tfrac12$: starting at a logit of $-4$ (pure LBS) made the
+$M^\beta=(1-\beta)M+\beta\tilde R$, with $\Sigma'=M^\beta\Sigma M^{\beta\top}$. This is graphics' ``weight-blended'' skinning,
+learned instead of painted by an artist. It starts at $\beta=\tfrac12$: starting at a logit of $-4$ (pure LBS) made the
 sigmoid gradient too small for $\beta$ to move in a smoke test (decision logged before any real run; the $-4$ start is
 in the sensitivity runs).
 
@@ -209,8 +210,8 @@ A2 LBS + $\mathcal L_\mathrm{iso}$ at training poses (3DGS-Avatar style); A3 LBS
 motion-prior poses; A3n LBS + $\mathcal L_\mathrm{iso}$ at training poses + $\mathcal N(0,0.1)$ pose noise; A4 DQS +
 A3; A6 full method (blend + iso + vol at prior poses); A7 A6 with training poses. Each comparison changes one thing:
 A1 vs B0 isolates C1 and A3 vs A2 isolates where the poses come from. A6 vs A4 changes the skinning \emph{and} adds
-$\mathcal L_\mathrm{vol}$, so we added three \emph{post-hoc} variants after seeing the results (\cref{tab:posthoc}): A3v
-(A3 + $\mathcal L_\mathrm{vol}$) separates the two, and A3p, A6p restrict $\mathcal L_\mathrm{iso}$ to edges within one body part.
+$\mathcal L_\mathrm{vol}$, so the \emph{post-hoc} A3v (A3 + $\mathcal L_\mathrm{vol}$) separates the two. Other post-hoc runs test fixes:
+isometry only within one body part (A3p, A6p), a weaker loss, and a 20\% stretch tolerance (A3t).
 
 \textbf{Data.} \emph{Synthetic:} three subjects (random SMPL shapes with SMPL's pose correctives, procedural texture,
 licence-free) with 3D ground truth, trained from one monocular camera on a prior-sampled motion (100 frames, $512^2$)
@@ -339,56 +340,57 @@ Chamfer by 0.05\,cm through bulging, and does not reduce tears (\cref{fig:motion
 
 \textbf{C3: where should the extra poses come from (A2, A3, A3n)?} On synthetic data all three pose sources give the
 same tear rate (0.25--0.28\%) and the same Chamfer, so our prediction that motion-prior poses beat training poses
-\emph{failed} there. The synthetic training motion is itself sampled from the prior, so it already covers much of that space. On People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}
+\emph{failed} there. The synthetic training motion is itself sampled from the prior. On People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}
 (Supp.\ Fig.~S1): A3 has lower median drift than A2, and A6 lower than A7, for all 4 subjects under both pose sets
 (16 of 16 paired comparisons; 0.002--0.005 each, about 10\%), and A3 has the lower tear rate in all 8. ZJU-MoCap
-confirms it on a second dataset: A3 beats A2 and A6 beats A7 on drift \emph{and} tears for all 6 subjects (24 of 24; Supp.\ Table~S4). These pairs share subjects and one seed, so they show
-consistency, not independent samples. Pose noise (A3n) lands in between. Prior sampling thus helps when training poses
-are narrow, as designed.
+confirms it: A3 beats A2 and A6 beats A7 on drift \emph{and} tears for all 6 subjects (24 of 24; Supp.\ Table~S4). These pairs share subjects and one seed, so they show
+consistency, not independent samples. Prior sampling thus helps when training poses are narrow, as designed.
 
 \textbf{Isometry costs accuracy near joints} (Supp.\ Fig.~S2). Every $\mathcal L_\mathrm{iso}$ variant raises
 joint Chamfer, by 0.12--0.15\,cm with LBS or the blend and 0.20\,cm with DQS (A4); over 3 seeds B0 has 1.20 and A6
-1.35. We predicted an \emph{improvement}. The ground-truth skin itself stretches and compresses near joints (SMPL's pose
-correctives), so an isometry prior fights real deformation there. An independent check agrees
-(\cref{tab:posthoc}): with $\mathcal L_\mathrm{iso}$, 5.3--5.8\% of Gaussians lie more than 3\,cm off the true surface
+1.35. We predicted an \emph{improvement}. The ground-truth skin itself stretches near joints (SMPL's pose correctives), and isometry fights that. An independent check agrees
+(\cref{tab:posthoc}): at the planned $\lambda_\mathrm{iso}$, 5.3--5.8\% of Gaussians lie more than 3\,cm off the true surface
 under unseen motion, against 2.3\% for B0, on every subject. Fewer tears mean a more \emph{coherent} avatar, not a more
 accurate one.
 
 \begin{table}[!t]\centering\small\setlength{\tabcolsep}{4pt}
-\caption{Post-hoc runs on the 3 synthetic subjects (seed 0, all re-trained on one RTX 4050). Off-surface: \% of
-Gaussians more than 3\,cm from the true surface, 20 held-out motions.}\label{tab:posthoc}
+\caption{Post-hoc runs, 3 synthetic subjects (seed 0, all re-trained on one RTX 4050). Off-surface: \% of Gaussians over 3\,cm
+from the true surface, 20 held-out motions. All runs: Supp.\ Table~S5.}\label{tab:posthoc}
 \begin{tabular}{lcccc}\toprule
  & PSNR$\uparrow$ & Tear$\downarrow$ & CD$_\mathrm{jnt}\downarrow$ & Off-surface$\downarrow$\\\midrule
 \tableinput{posthoc_table.tex}\bottomrule
 \end{tabular}\end{table}
 
-\textbf{Part-aware isometry (A3p, A6p)}, our proposed fix, helps little: A3p recovers 0.04 of A3's 0.17\,cm joint
-error, A6p almost nothing, and both nearly double the tears. The loss weight is the stronger lever: on subject 0, a tenth of both
-weights still cuts tears $2.4\times$ and costs only 0.03\,cm; $k$ and the $\beta$ start matter little (Supp.~S5).
+\textbf{Reducing that cost (post hoc, \cref{tab:posthoc}, Supp.\ Fig.~S6).} \emph{Part-aware} isometry (A3p) helps little
+and nearly doubles the tears. A $10\times$ \emph{weaker} loss cuts the joint cost from 0.17 to 0.03\,cm, but tears then fall only
+$2.3\times$. A \emph{tolerance} (A3t: stretch below 20\% is free) trades off better: it keeps A3's tear rate
+($5.6\times$ below B0) and B0's PSNR, and removes 43\% of the added joint error and 72\% of the added off-surface share.
+We set the 20\% (knowing that tears count from 50\%) and the success rule (both errors below A3's on every
+subject, tears under half of B0's) before its first run; it passed. B0 is still the most accurate, A3t lowers median drift by
+only 10\% (A3: 34\%), and it has one seed and no real-video test yet.
 
 \textbf{What the blend adds (A3v$\to$A6).} With equal losses and poses, the blend changes neither tears nor joint
 Chamfer; it only restores volume: the elbow keeps 43\% instead of 27\% at a $180^\circ$ twist.
 Against DQS (A4), it recovers 0.05\,cm of joint Chamfer and halves the bulge.
 
 \section{Limitations}
-(1) \textbf{Real video uses one seed} (a re-run of two ZJU variants agreed to 0.03\,dB), and our ZJU baseline is
-0.42\,dB below GauHuman's published PSNR. Real video has no 3D ground truth, so the joint-accuracy cost of
-$\mathcal L_\mathrm{iso}$ is measured on synthetic data only. 
+(1) \textbf{Real video uses one seed}, and without 3D ground truth there, the accuracy cost of
+$\mathcal L_\mathrm{iso}$ is measured on synthetic data only.
 (2) The synthetic ground truth is SMPL, which is itself LBS plus learned correctives; it favours LBS-like deformation.
-(3) Test motions are slerped samples from held-out components of the pose prior, not captured motion; components can
-overlap, so this is weaker than disjoint motion datasets such as AMASS~\cite{amass}.
+(3) Test motions are slerped samples from held-out prior components, which can overlap: a weaker test than captured motion
+such as AMASS~\cite{amass}.
 (4) Tear and drift are close to what $\mathcal L_\mathrm{iso}$ optimises. The independent metrics do not improve: PSNR
-and holes (below 0.6\% for every variant) are flat, and joint Chamfer and the off-surface share get worse.
+and holes (below 0.6\% for every variant) are flat, and joint Chamfer and the off-surface share get worse (less so with A3t).
 
 \section{Reproducibility}
-The repository holds every script, log and per-run CSV, one README command per study, and a script that redraws the
-figures and tables. \texttt{notebooks/vpskin\_kaggle.ipynb} runs end to end on a Kaggle T4 (smoke mode needs no licensed data). Licensed data (SMPL, the prior, the
-datasets) is not redistributed.
+The repository holds every script and per-run CSV, with one README command per study. In \texttt{notebooks/},
+\texttt{vpskin\_results} recomputes the main numbers without a GPU, and \texttt{vpskin\_kaggle} trains end to end
+on a Kaggle T4. Licensed data (SMPL, the prior, the datasets) is not redistributed.
 
 \section{Conclusion}
 Regularising an avatar at poses the video never shows, with no images, cuts tears under unseen motion $4$--$5.8\times$ on
 three datasets at unchanged image quality, and works best on real video when the poses come from a motion prior. It
-costs 3D accuracy: joint error rises and more Gaussians leave the true surface. LBS provably shrinks Gaussians at twisting joints; DQS removes that exactly, but
+costs 3D accuracy; tolerating small stretch recovers part of it on synthetic data. LBS provably shrinks Gaussians at twisting joints; DQS removes that exactly, but
 improved neither image nor Chamfer metrics.
 
 \bibliographystyle{IEEEtran}

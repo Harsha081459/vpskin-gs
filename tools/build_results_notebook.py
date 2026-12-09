@@ -94,7 +94,9 @@ t.round(3)"""),
 
 The avatar is more coherent but less accurate. *Off-surface* is the share of Gaussians more than 3 cm from the true
 surface. No loss is related to it, and the threshold was fixed before measuring. These runs were added after the planned
-study (post hoc): A3v adds the volume loss, A3p and A6p apply isometry only within one body part."""),
+study (post hoc): A3v adds the volume loss, A3p and A6p apply isometry only within one body part, `-iso0.1` and `-iso0.3`
+weaken the loss, and A3t ignores stretch below 20%. A3t keeps A3's tear rate with clearly less 3D error, but GauHuman (B0)
+stays the most accurate. One seed, synthetic data only."""),
     CODE("""ph = pd.read_csv(os.path.join(ROOT, "results", "synthetic_posthoc", "all_runs.csv"))
 ph["id"] = ph.variant + ph.tag.fillna("")
 ph = ph[ph.stray_stray3.notna()]
