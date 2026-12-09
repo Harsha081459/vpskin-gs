@@ -49,7 +49,7 @@ def main():
             p = p[None].clone(); p[:, :3] = 0
             pts = deform(p)[0][keep]
             v, _, _ = smpl.forward(p.cuda(), betas)
-            d = _nn_dist(pts, sample_surface(v[0], smpl.faces, 100000, seed=i)) * 100
+            d = _nn_dist(pts, sample_surface(v[0], smpl.faces, 100000, seed=i), chunk=1024) * 100
             for t in (2, 3, 5):
                 acc[f"stray{t}"].append((d > t).float().mean().item())
             acc["p95_cm"].append(torch.quantile(d, 0.95).item())

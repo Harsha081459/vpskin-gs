@@ -70,7 +70,7 @@ skinning code; dots are Gaussian centres coloured by the volume they keep ($|\de
 \label{fig:toy}
 \end{figure*}
 
-We ask whether these failures can be removed without hurting image quality, and we test every step with a
+We ask whether these failures can be removed without hurting image quality, and we test every step with an
 ablation whose variants and expected outcomes were written down before the first run. Our contributions:
 \begin{enumerate}
 \item \textbf{Regularisation where the video is silent (C3).} Image-free isometry and volume losses at poses drawn
@@ -154,16 +154,10 @@ $(1-w)I+wR_\mathrm{rel}$ has eigenvalues $1$ and $\lambda_\pm=(1-w)+we^{\pm i\th
 $\det M=|\lambda_+|^2=(1-w)^2+w^2+2w(1-w)\cos\theta$. The matrix is the identity on $a$ and a scaled rotation
 (modulus $|\lambda_+|$) on $a^\perp$, which gives the singular values.
 \end{proof}
-\Cref{fig:prop1} plots the formula. At $w=\tfrac12,\ \theta=\pi$, $\det M=0$. If $a$ lies along the bone (a twist),
+At $w=\tfrac12,\ \theta=\pi$, $\det M=0$ (Supp.\ Fig.~S4). If $a$ lies along the bone (a twist),
 the limb's cross-section collapses; if $a$ is perpendicular to the bone (a bend), the joint collapses in the bend plane.
 LBS also moves the \emph{centres} towards the bone axis, which covariance volume alone cannot see, so we also measure
 the centre radius about the bone.
-
-\begin{figure}[!t]\centering
-\includegraphics[width=0.88\linewidth]{figs/fig_prop1.pdf}
-\caption{\Cref{prop:lbs}: the volume LBS keeps for a Gaussian with weights $(1-w,w)$ on two bones at relative angle
-$\theta$. Halfway between two bones ($w=\tfrac12$) a half-turn removes all volume.}\label{fig:prop1}
-\end{figure}
 
 \subsection{C1: Rigid Dual-Quaternion Skinning of $\mu$ and $\Sigma$}
 Each bone transform becomes a unit dual quaternion $\hat q_j$. We blend $\hat b_i=\sum_j w_{ij}s_{ij}\hat q_j/\|\cdot\|$,
@@ -208,7 +202,7 @@ a Pillow call removed in v13. We also found and fixed a bug in GauHuman's raster
 training at random on People-Snapshot. All variants share one schedule: GauHuman's 1200 iterations on synthetic data
 and 2000 on People-Snapshot.
 
-\textbf{Variants} (fixed before any run): B0 GauHuman (LBS); B1 quaternion-averaged rotations~\cite{skinning_gs}; A1 DQS;
+\textbf{Variants} (all in the first code commit, \texttt{bfedca0}, before any run; the SMPLify prior replaced AMASS as the pose source before the first run): B0 GauHuman (LBS); B1 quaternion-averaged rotations~\cite{skinning_gs}; A1 DQS;
 A2 LBS + $\mathcal L_\mathrm{iso}$ at training poses (3DGS-Avatar style); A3 LBS + $\mathcal L_\mathrm{iso}$ at
 motion-prior poses; A3n LBS + $\mathcal L_\mathrm{iso}$ at training poses + $\mathcal N(0,0.1)$ pose noise; A4 DQS +
 A3; A6 full method (blend + iso + vol at prior poses); A7 A6 with training poses. Each comparison changes one thing:

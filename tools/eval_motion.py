@@ -102,6 +102,16 @@ def main():
         f = 1.15 * Wd
         K = np.array([[f, 0, Wd / 2], [0, f, H / 2], [0, 0, 1.0]])
         per_motion, fps_t, fps_n = {}, 0.0, 0
+        # The body-mesh silhouettes depend on subject, motion and view only, not on the variant. With
+        # VPSKIN_SIL_CACHE=1 they are rasterised once per subject and reused (same values, much faster).
+        cache_path, sils, sil_i = None, [], 0
+        if os.environ.get("VPSKIN_SIL_CACHE"):
+            cache_path = os.path.join(dataset.source_path, f"_sil_s{args.frame_stride}_r{args.res}_v{args.n_views}.npz")
+            if os.path.exists(cache_path):
+                z = np.load(cache_path)
+                assert np.array_equal(z["betas"], betas.cpu().numpy()), "silhouette cache belongs to another body shape"
+                assert str(z["motions"]) == str(args.motions), "silhouette cache belongs to other motions"
+                sils, cache_path = z["sils"], None
         for name in motions.files:
             seq = torch.as_tensor(motions[name][:: args.frame_stride]).float()
             acc = {"drift": [], "drift_median": [], "tear": [], "vol_dev": [], "vol_global": [], "hole": []}
@@ -124,12 +134,22 @@ def main():
                     torch.cuda.synchronize(); t0 = time.time()
                     ro = render(cam, g, pipe, bg, transforms=tr, translation=tl, transforms_cov=tcov)
                     torch.cuda.synchronize(); fps_t += time.time() - t0; fps_n += 1
-                    vc = v[0] @ Rc.cuda().float().T + tc.cuda().float()
-                    fid, _, _ = rasterize(vc, smpl.faces, torch.tensor(K).cuda().float(), H, Wd)
-                    acc["hole"].append(hole_rate(ro["render_alpha"][0], fid >= 0))
+                    if len(sils) and cache_path is None:
+                        bits = np.unpackbits(sils[sil_i], count=H * Wd).astype(bool).reshape(H, Wd)
+                        sil = torch.from_numpy(bits).cuda()
+                    else:
+                        vc = v[0] @ Rc.cuda().float().T + tc.cuda().float()
+                        fid, _, _ = rasterize(vc, smpl.faces, torch.tensor(K).cuda().float(), H, Wd)
+                        sil = fid >= 0
+                        if cache_path:
+                            sils.append(np.packbits(sil.cpu().numpy().reshape(-1)))
+                    sil_i += 1
+                    acc["hole"].append(hole_rate(ro["render_alpha"][0], sil))
             per_motion[name] = {k: float(np.nanmean(v)) for k, v in acc.items()}
             per_motion[name]["drift_max"] = float(np.max(acc["drift"]))
             print(f"[E5] {name}: " + ", ".join(f"{k}={v:.4f}" for k, v in per_motion[name].items()))
+        if cache_path:
+            np.savez(cache_path, sils=np.stack(sils), betas=betas.cpu().numpy(), motions=str(args.motions))
         keys = ["drift", "drift_median", "tear", "drift_max", "vol_dev", "vol_global", "hole"]
         out["E5"] = {k: float(np.mean([m[k] for m in per_motion.values()])) for k in keys}
         out["E5"]["fps_render_sync"] = fps_n / max(fps_t, 1e-9)

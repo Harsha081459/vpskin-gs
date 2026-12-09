@@ -37,7 +37,9 @@ LPIPS$^\mathrm{A}$ for every subject, and our nine variants are within 0.3\,dB o
 fits matter a lot per subject: the mean PSNR gain of the refined poses (+0.5\,dB for B0) hides $-3.0$\,dB on female-3
 and $+0.4$ to $+2.4$\,dB on the others, while LPIPS$^\mathrm{A}$ improves on all four subjects.
 The published rows use the refined poses, so \cref{tab:ps_full} is not a like-for-like comparison with them. The gap on
-female-3 is unusually large; both versions use the same video, frames and split, and we have not found its cause.
+female-3 is unusually large. It is not a subject mix-up: for female-3 and female-4 both pose versions have the same frame
+counts, identical sampled frames (0 and 100) and identical train/test splits, and each baseline run read the matching
+subject's data. The poses are the only input that differs, so we attribute the gap to the pose fits.
 
 \section{Seed Spread and Paired Pose-Source Comparisons}
 \Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 28 paired
@@ -79,12 +81,17 @@ left knee and shoulder twist (bottom). LBS variants follow the shape of Prop.~1 
 worst case; real weights are spread, so the curves are shallower). DQS variants stay at 1, and the learned blend (A6)
 sits between.}\label{fig:twist}
 \end{figure}
+\begin{figure}[!h]\centering
+\includegraphics[width=0.88\linewidth]{figs/fig_prop1.pdf}
+\caption{Prop.~1 of the main report: the volume LBS keeps for a Gaussian with weights $(1-w,w)$ on two bones at
+relative angle $\theta$. Halfway between two bones ($w=\tfrac12$) a half-turn removes all volume.}\label{fig:prop1}
+\end{figure}
 
 \section{Sensitivity}\label{app:sens}
 On synthetic subject 0, scaling both $\lambda$ by $\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021; $k\in\{4,16\}$
 and starting $\beta$ at a logit of $-4$ change it by less than 0.002. The sweep's motion metrics turned out to use the
-test motions, so it was used \emph{only} as a sensitivity analysis; the $\lambda$ values stayed at their pre-registered
-defaults.
+test motions, so it was used \emph{only} as a sensitivity analysis; the $\lambda$ values stayed at the
+defaults chosen beforehand.
 
 \section{The Rasterizer Bug in the Baseline}\label{app:bug}
 Training on People-Snapshot crashed at random with ``CUDA illegal memory access''; retries did not help. With the
