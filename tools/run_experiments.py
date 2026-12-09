@@ -36,9 +36,13 @@ VARIANTS = {   # id: (skin_mode, reg_poses, use_iso, use_vol)
     "A4":  ("dqs",     "amass",       True,  False),   # C1 + C3
     "A6":  ("blend",   "amass",       True,  True),    # full method (C1 + C2 + C3)
     "A7":  ("blend",   "train",       True,  True),    # full method without unseen-pose sampling
-    "A6p": ("blend",   "amass",       True,  True),    # full method, part-aware isometry (post hoc, see report)
+    # post hoc (added 2026-12-09 after an external review; never part of "all", the pre-registered 9)
+    "A3v": ("lbs",     "amass",       True,  True),    # LBS + iso + vol: A3v vs A3 isolates L_vol, A6 vs A3v isolates C2
+    "A3p": ("lbs",     "amass",       True,  False),   # A3 with part-aware isometry
+    "A6p": ("blend",   "amass",       True,  True),    # full method, part-aware isometry
 }
-VARIANT_ARGS = {"A6p": "--reg_part_aware"}
+POST_HOC = ("A3v", "A3p", "A6p")
+VARIANT_ARGS = {"A3p": "--reg_part_aware", "A6p": "--reg_part_aware"}
 
 DATASETS = {
     "zju": {"subjects": ["my_377", "my_386", "my_387", "my_392", "my_393", "my_394"],
@@ -120,7 +124,7 @@ def main():
     ap.add_argument("--sweep", action="store_true", help="sensitivity sweep of A6 on synthetic validation")
     ap.add_argument("--dry_run", action="store_true")
     a = ap.parse_args()
-    variants = [v for v in VARIANTS if v not in VARIANT_ARGS] if a.variants == ["all"] else a.variants   # all = the pre-registered 9
+    variants = [v for v in VARIANTS if v not in POST_HOC] if a.variants == ["all"] else a.variants   # all = the pre-registered 9
     fails = []
 
     if a.sweep:   # PHASE2_plan §3 sensitivity: validation split only, never test

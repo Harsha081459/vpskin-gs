@@ -36,10 +36,13 @@ the CSVs in the repository's \texttt{results/} folder by \texttt{tools/make\_rep
 LPIPS$^\mathrm{A}$ for every subject, and our nine variants are within 0.3\,dB of each other on each subject. The pose
 fits matter a lot per subject: the mean PSNR gain of the refined poses (+0.5\,dB for B0) hides $-3.0$\,dB on female-3
 and $+0.4$ to $+2.4$\,dB on the others, while LPIPS$^\mathrm{A}$ improves on all four subjects.
+The published rows use the refined poses, so \cref{tab:ps_full} is not a like-for-like comparison with them. The gap on
+female-3 is unusually large; both versions use the same video, frames and split, and we have not found its cause.
 
 \section{Seed Spread and Paired Pose-Source Comparisons}
 \Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 28 paired
-pose-source comparisons (drift) on People-Snapshot and ZJU-MoCap behind Sec.~VII of the main report.
+pose-source comparisons (drift) on People-Snapshot and ZJU-MoCap behind Sec.~VII of the main report. \Cref{tab:zju_full}
+gives every ZJU-MoCap subject, so the 24 of 24 count (A3 vs A2 and A6 vs A7, tears and drift) can be checked.
 \begin{table}[!h]\centering\small\setlength{\tabcolsep}{4pt}
 \caption{B0 vs A6 over 3 seeds $\times$ 3 subjects (mean $\pm$ std over seeds of the subject mean).}\label{tab:seeds}
 \begin{tabular}{lcccc}\toprule
@@ -47,6 +50,7 @@ pose-source comparisons (drift) on People-Snapshot and ZJU-MoCap behind Sec.~VII
 B0 & 33.17$\pm$0.05 & 1.201$\pm$0.011 & 0.081 & 0.038\\
 A6 & 33.04$\pm$0.03 & 1.351$\pm$0.009 & 0.049 & 0.024\\\bottomrule
 \end{tabular}\end{table}
+\input{zju_subject_table.tex}
 \begin{figure}[!h]\centering
 \includegraphics[width=\linewidth]{figs/fig_paired.pdf}
 \caption{\textbf{Motion-prior poses beat training poses on real video.} Each line is one People-Snapshot subject under

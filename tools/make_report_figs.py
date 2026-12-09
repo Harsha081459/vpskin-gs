@@ -256,10 +256,32 @@ def zju_table():
         f.write("\n".join(out) + "\n")
 
 
+def zju_subject_table():
+    """Supplement: ZJU-MoCap per subject (novel-view PSNR, tear rate, median drift), from the per-run CSV."""
+    import pandas as pd
+    d = pd.read_csv(os.path.join(ROOT, "results", "real", "zju_all_runs.csv"))
+    d = d[d.seed == 0]
+    subs = sorted(d.subject.unique())
+    out = [r"\begin{table*}[!t]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
+           r"\caption{ZJU-MoCap per subject. Each cell: novel-view PSNR (dB) / tear rate (\%) / median drift "
+           r"($\times10^{3}$). Seed 0, 1200 iterations.}\label{tab:zju_full}",
+           r"\begin{tabular}{l" + "c" * (len(subs) + 1) + r"}\toprule",
+           "Method & " + " & ".join(x.replace("my_", "") for x in subs) + r" & mean\\\midrule"]
+    cell = lambda x: f"{x.test_psnr:.2f} / {100 * x.E5_tear:.2f} / {1000 * x.E5_drift_median:.1f}"
+    cols = ["test_psnr", "E5_tear", "E5_drift_median"]
+    for v in ZJU_ORDER:
+        g = d[d.variant == v].set_index("subject")[cols]
+        out.append(f"{v} & " + " & ".join(cell(g.loc[x]) for x in subs) + f" & {cell(g.mean())}" + r"\\")
+    out.append(r"\bottomrule\end{tabular}\end{table*}")
+    with open(os.path.join(ROOT, "report", "zju_subject_table.tex"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     appendix_tables()
     zju_table()
+    zju_subject_table()
     syn = load(os.path.join(ROOT, "results/synthetic_gmm/all_runs.csv"), "synthetic")
     real = os.path.join(ROOT, "results/real/ps_all_runs.csv")
     psr, ps = load(real, "psr"), load(real, "ps")
