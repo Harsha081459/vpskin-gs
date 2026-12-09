@@ -5,6 +5,8 @@ Row 2: one frame of the 20 held-out motions, chosen by rule, not by eye: the fra
 The figure therefore shows the baseline's worst case; average numbers are in the tables.
 
     python tools/make_qualitative.py --subject subj0 --variants B0 A3 A6
+    python tools/make_qualitative.py --dataset psr --subject male-3-casual --out results/qualitative_psr/male-3-casual
+Real subjects (--dataset ps / psr / zju) have no true surface, so no GT image is written.
 """
 import argparse
 import json
@@ -49,6 +51,7 @@ def camera(centre, dist, az, res, focal=1.15):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", default="synthetic")
     ap.add_argument("--subject", default="subj0")
     ap.add_argument("--variants", nargs="+", default=["B0", "A3", "A6"])
     ap.add_argument("--motions", default="data/poses/test_motions.npz")
@@ -59,7 +62,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     smpl = SMPLLite("assets/SMPL_NEUTRAL.pkl", device="cuda")
     cpu = SMPLLite("assets/SMPL_NEUTRAL.pkl")
-    models = {v: load(f"synthetic/{v}_{a.subject}_s0") for v in a.variants}
+    models = {v: load(f"{a.dataset}/{v}_{a.subject}_s0") for v in a.variants}
     g0, d0, cam0 = models[a.variants[0]]
     betas = cam0.smpl_param["shapes"].reshape(1, -1)[:, :10]
 
@@ -82,7 +85,7 @@ def main():
 
     canon = cpu.forward(torch.zeros(1, 72), betas.cpu())[0][0]
     part_v = cpu.weights.argmax(1)
-    info = {"subject": a.subject, "worst_frame": {"motion": best[1], "frame": best[2], "B0_tear": best[0]}}
+    info = {"dataset": a.dataset, "subject": a.subject, "worst_frame": {"motion": best[1], "frame": best[2], "B0_tear": best[0]}}
     from PIL import Image
     for tag, pose in (("twist", twist), ("worst", worst)):
         v, J, _ = smpl.forward(pose.cuda(), betas)
@@ -92,8 +95,9 @@ def main():
             centre, dist, views = v[0].mean(0).cpu().double(), 3.0, [k * math.pi / 4 for k in range(8)]
         for k, az in enumerate(views):
             R, t, K = camera(centre, dist, az, a.res)
-            im, _ = render_view(cpu, v[0].cpu(), R.float(), t.float(), torch.tensor(K).float(), a.res, a.res, canon, part_v)
-            Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).save(f"{a.out}/{tag}_v{k}_GT.png")
+            if a.dataset == "synthetic":
+                im, _ = render_view(cpu, v[0].cpu(), R.float(), t.float(), torch.tensor(K).float(), a.res, a.res, canon, part_v)
+                Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).save(f"{a.out}/{tag}_v{k}_GT.png")
             for name, (g, d, _) in models.items():
                 _, tr, tl, tcov, _ = d(pose)
                 o = render(make_cam(R.numpy(), t.numpy(), K, a.res, a.res), g, PIPE, torch.zeros(3, device="cuda"),

@@ -122,6 +122,8 @@ def main():
     ap.add_argument("--split_file", default="", help="override split (e.g. synthetic split_val.json for tuning)")
     ap.add_argument("--no_motion", action="store_true", help="skip eval_motion (E4-E6)")
     ap.add_argument("--sweep", action="store_true", help="sensitivity sweep of A6 on synthetic validation")
+    ap.add_argument("--iso_scale", type=float, default=1.0,
+                    help="post hoc: scale lambda_iso and lambda_vol; runs get the tag -iso<scale>")
     ap.add_argument("--dry_run", action="store_true")
     a = ap.parse_args()
     variants = [v for v in VARIANTS if v not in POST_HOC] if a.variants == ["all"] else a.variants   # all = the pre-registered 9
@@ -142,7 +144,8 @@ def main():
     for ds in a.datasets:
         subs = a.subjects or DATASETS[ds]["subjects"]
         for subj, vid, seed in itertools.product(subs, variants, a.seeds):
-            if not run_one(ds, subj, vid, seed, a):
+            tag = "" if a.iso_scale == 1.0 else f"-iso{a.iso_scale:g}"
+            if not run_one(ds, subj, vid, seed, a, li=LAMBDA_ISO * a.iso_scale, lv=LAMBDA_VOL * a.iso_scale, tag=tag):
                 fails.append(f"{ds}/{vid}_{subj}_s{seed}")
     print("failures:", fails or "none")
     sys.exit(1 if fails else 0)
