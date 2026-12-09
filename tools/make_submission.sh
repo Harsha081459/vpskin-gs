@@ -14,7 +14,7 @@ cp -r results "$STAGE/$NAME/results"
 cat > "$STAGE/$NAME/README_SUBMISSION.md" <<MD
 # VP-Skin (AID 836, Problem Statement 2)
 
-Team: Harsha Vardhan D (BT2024106), Vishal Sriram K (BT2024026), IIIT Bangalore.
+Team: Harsha Vardhan D (BT2024106), Vishal Sriram K (BT2024036), IIIT Bangalore.
 
 | Deliverable | Where |
 |---|---|
