@@ -15,10 +15,10 @@ import re
 import numpy as np
 import pandas as pd
 
-ORDER = ["B0", "B1", "A1", "A2", "A3", "A3n", "A4", "A6", "A7"]
+ORDER = ["B0", "B1", "A1", "A2", "A3", "A3n", "A4", "A6", "A7", "A6p"]
 NAMES = {"B0": "GauHuman (LBS)", "B1": "Quat. avg. [2509.11411]", "A1": "DQS (C1)", "A2": "LBS + iso@train",
          "A3": "LBS + iso@AMASS (C3)", "A3n": "LBS + iso@noise", "A4": "DQS + iso@AMASS", "A6": "Full (C1+C2+C3)",
-         "A7": "Full, reg@train"}
+         "A7": "Full, reg@train", "A6p": "Full, part-aware iso (post hoc)"}
 
 
 def parse_exp(ds, name):

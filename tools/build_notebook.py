@@ -83,6 +83,8 @@ if MODE == "smoke":
     # No licensed data needed: a mock SMPL and fake AMASS motions. This only checks that the whole pipeline
     # (build, data generation, train, render, evaluation, aggregation) runs; its numbers mean nothing.
     sys.path.insert(0, os.getcwd())
+    for m in [m for m in sys.modules if m == "tests" or m.startswith("tests.")]:
+        del sys.modules[m]          # Kaggle's image ships its own `tests` package; use the repo's
     from tests.mock_smpl import make_mock_smpl
     from tests.test_data_pipeline import fake_amass
     make_mock_smpl("assets/SMPL_NEUTRAL.pkl")

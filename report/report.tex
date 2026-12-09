@@ -25,20 +25,19 @@
 \maketitle
 
 \begin{abstract}
-Animatable 3D Gaussian avatars move every Gaussian with linear blend skinning (LBS): its centre and its covariance are
-transformed by a weighted average of bone matrices, $M=\sum_j w_jR_j$. We prove that this changes each Gaussian's
-volume by $|\det M|=1-2w(1-w)(1-\cos\theta)$ for two bones at relative angle $\theta$. The volume reaches zero at
-$\theta=\pi$, which is the classic candy-wrapper artefact, now quantified per primitive. On top of the GauHuman
-baseline we (C1) skin centres \emph{and} covariances with dual quaternions (DQS), which is rigid and keeps volume
-exactly; (C2) learn a smooth field that blends LBS and DQS per Gaussian; and (C3) add image-free isometry and volume
-losses at poses sampled from a motion prior, so the avatar is also constrained at poses the video never shows.
-A pre-registered 9-variant ablation on synthetic subjects with 3D ground truth (45 runs, 3 seeds for the key pair)
-confirms the volume analysis on trained avatars (25\% of the elbow volume kept at a $180^\circ$ twist under LBS, 100\%
-under DQS) and cuts tears under unseen motion $5\times$ at a 0.12\,dB image cost. It also shows that the isometry
-loss raises 3D error near joints by 0.15\,cm. On real monocular video (People-Snapshot, 4 subjects, 72 runs) image
-quality is unchanged (within 0.12\,dB of GauHuman, 0.54\,dB of 3DGS-Avatar), tears drop $6\times$, and sampling poses
-from the motion prior beats regularising at the training poses in 16 of 16 paired comparisons. Training never needs
-more than 1.5\,GB of GPU memory.
+Animatable 3D Gaussian avatars move every Gaussian with linear blend skinning (LBS) and fail at poses the training
+video never shows: limbs lose volume at twisting joints and neighbouring Gaussians drift apart into tears. On top of
+the GauHuman baseline we contribute: (i) a closed form for the volume LBS gives each Gaussian,
+$|\det M|=1-2w(1-w)(1-\cos\theta)$ for two bones at relative angle $\theta$, which reaches zero at $\theta=\pi$ (the
+candy wrapper) and which we verify on trained avatars; (ii) dual-quaternion skinning (DQS) of Gaussian centres
+\emph{and} covariances, which we prove keeps every Gaussian's volume exactly; (iii) a learned per-Gaussian field that
+blends LBS and DQS; and (iv) image-free isometry and volume losses at poses sampled from a motion prior, so the avatar
+is constrained exactly where the video gives no supervision. A pre-registered 9-variant ablation on synthetic subjects
+with 3D ground truth (45 runs) confirms the analysis (25\% of the elbow volume kept at a $180^\circ$ twist under LBS,
+100\% under DQS) and cuts tears under unseen motion $5\times$ at a 0.12\,dB image cost, while the isometry loss raises
+3D error near joints by 0.15\,cm. On real monocular video (People-Snapshot, 72 runs) image quality stays within
+0.12\,dB of GauHuman, tears drop $6\times$, and motion-prior poses beat training poses in 16 of 16 paired comparisons.
+Training never needs more than 1.5\,GB of GPU memory.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -64,26 +63,35 @@ outwards. \emph{Right:} our blend sits between the two; in the full method $\bet
 \end{figure*}
 
 We ask whether these failures can be removed without hurting image quality, and we test every step with a
-pre-registered ablation. Our contributions:
+pre-registered ablation. Our contributions, in order of novelty:
 \begin{enumerate}
-\item A closed-form, per-Gaussian analysis of LBS covariance skinning (\cref{prop:lbs}), checked on trained avatars.
-\item Rigid DQS skinning of both centres and covariances (C1), and a learned LBS$\leftrightarrow$DQS blend field (C2).
-\item Image-free isometry and volume losses at poses drawn from a motion prior, disjoint from the test motions (C3).
-\item A 9-variant ablation on synthetic data with 3D ground truth and on real video (117 runs in total), with peak
-GPU memory and GPU-hours for every run, and an honest account of which predictions failed.
+\item \textbf{Regularisation where the video is silent (C3).} Image-free isometry and volume losses at poses drawn
+from a motion prior, disjoint from the test motions. Prior losses act only at training poses; this one gives our
+clearest real-video evidence (lower drift in 16 of 16 paired comparisons).
+\item \textbf{The volume LBS gives a Gaussian (\cref{prop:lbs}).} A closed-form, per-primitive account of the
+candy-wrapper artefact, checked on trained avatars.
+\item \textbf{Volume-exact skinning of Gaussians (C1, \cref{prop:dqs}).} DQS of both centres and covariances, with a
+proof that every Gaussian keeps its volume, and a learned per-Gaussian LBS$\leftrightarrow$DQS blend field (C2) that
+trades DQS's bulge against LBS's collapse.
+\item \textbf{Evidence.} A 9-variant ablation on synthetic data with 3D ground truth and on real video, with peak GPU
+memory and GPU-hours for every run, and an honest account of which predictions failed.
 \end{enumerate}
 
 \section{Related Work}
-\textbf{Animatable Gaussians.} GauHuman~\cite{gauhuman} (LBS, pose refinement, KL-based split/merge), GART~\cite{gart},
-3DGS-Avatar~\cite{3dgsavatar} (non-rigid MLP, as-isometric-as-possible loss at training poses, pose-noise
-augmentation), SplattingAvatar~\cite{splattingavatar} and GaussianAvatars~\cite{gaussianavatars} (Gaussians embedded
-in a mesh), and SAGA~\cite{saga}. All of them skin with LBS.
-\textbf{Skinning.} DQS~\cite{dqs} removes candy-wrapping in graphics but bulges at bends. ``On the skinning of Gaussian
-avatars''~\cite{skinning_gs} blends Gaussian \emph{rotations} by quaternion averaging and keeps LBS for the centres; it
-does not compare to DQS or analyse volume. We re-implement it as baseline B1.
-\textbf{Rigidity priors.} Dynamic 3D Gaussians~\cite{dyn3dgs} penalise changes in neighbour distance over time, and
-3DGS-Avatar applies a similar loss at the training poses. We apply it at poses sampled from a motion
-prior~\cite{bogo2016smplify} instead, so that it constrains poses the video does not contain.
+\textbf{Animatable Gaussians.} GauHuman~\cite{gauhuman} skins with LBS and refines poses but adds no constraint
+beyond the training frames; we keep its pipeline and change the skinning and the regulariser. GART~\cite{gart} learns
+LBS weights in a voxel field; its covariances still shrink as in \cref{prop:lbs}. 3DGS-Avatar~\cite{3dgsavatar} adds a
+non-rigid MLP and an as-isometric-as-possible loss, but only at training poses (plus pose noise); we move that loss to
+motion-prior poses and test the difference directly (A2 vs A3, A3n). SplattingAvatar~\cite{splattingavatar} and
+GaussianAvatars~\cite{gaussianavatars} embed Gaussians in a mesh, so they inherit the mesh's LBS; SAGA~\cite{saga}
+also skins with LBS.
+\textbf{Skinning.} DQS~\cite{dqs} was defined for mesh vertices and normals; we apply it to covariances and prove the
+volume is kept (\cref{prop:dqs}). ``On the skinning of Gaussian avatars''~\cite{skinning_gs} blends only Gaussian
+\emph{rotations} by quaternion averaging and keeps LBS centres, without a volume analysis or a DQS comparison; we
+re-implement it as baseline B1.
+\textbf{Rigidity priors.} Dynamic 3D Gaussians~\cite{dyn3dgs} keep neighbour distances fixed across \emph{observed}
+frames of a tracked scene; we impose them at \emph{unobserved} poses sampled from a motion
+prior~\cite{bogo2016smplify}, which needs no images.
 
 \section{Background (Course Concepts)}
 A Gaussian $G_i=(\mu_i,\Sigma_i,\alpha_i,c_i)$ with $\Sigma_i=R_iS_iS_i^\top R_i^\top$ is projected with the pinhole

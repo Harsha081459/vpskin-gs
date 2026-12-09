@@ -215,9 +215,49 @@ def appendix_tables():
         f.write("\n".join(out) + "\n")
 
 
+ZJU_ORDER = ["B0", "B1", "A1", "A2", "A3", "A3n", "A4", "A6", "A7"]
+ZJU_NAMES = {"B0": "B0 GauHuman (ours)", "B1": "B1 quat.\\ avg.", "A1": "A1 DQS", "A2": "A2 iso@train",
+             "A3": "A3 iso@prior", "A3n": "A3n iso@noise", "A4": "A4 DQS+iso", "A6": "A6 full",
+             "A7": "A7 full@train"}
+
+
+def zju_table():
+    """Main-text ZJU-MoCap table (GauHuman's split) from results/real/zju_all_runs.csv, if present."""
+    path = os.path.join(ROOT, "results", "real", "zju_all_runs.csv")
+    if not os.path.exists(path):
+        return
+    import pandas as pd
+    d = pd.read_csv(path)
+    d = d[d.seed == 0]
+    cols = ["test_psnr", "test_ssim", "test_lpips_x1000", "np_psnr", "np_lpips_x1000", "E5_tear", "E5_drift_median"]
+    g = d.groupby("variant")[cols].mean()
+    n = d.groupby("variant").subject.nunique()
+    out = [r"\begin{table}[!t]\centering\small\setlength{\tabcolsep}{2.6pt}",
+           r"\caption{ZJU-MoCap, GauHuman's protocol (train on view 4, 100 frames, 1200 iterations; novel views: 22 "
+           r"held-out cameras; novel poses: held-out frames). Mean over 6 subjects, seed 0. LPIPS$^*$ = "
+           r"LPIPS-VGG$\times10^3$. Tear (\%) and median drift under 20 held-out motions.}\label{tab:zju}",
+           r"\resizebox{\linewidth}{!}{\begin{tabular}{lccccccc}\toprule",
+           r" & \multicolumn{3}{c}{novel view} & \multicolumn{2}{c}{novel pose} & & \\",
+           r"\cmidrule(lr){2-4}\cmidrule(lr){5-6}",
+           r" & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$^*\!\downarrow$ & PSNR$\uparrow$ & LPIPS$^*\!\downarrow$ & "
+           r"Tear$\downarrow$ & Drift$\downarrow$\\\midrule",
+           r"GauHuman (pub.)~\cite{gauhuman} & 31.34 & .965 & 30.51 & -- & -- & -- & --\\\midrule"]
+    for v in [v for v in ZJU_ORDER if v in g.index]:
+        r = g.loc[v]
+        mark = "" if n[v] == 6 else f"$^{{{n[v]}}}$"
+        frac = lambda x, nd: f"{x:.{nd}f}".lstrip("0")          # .965, .0352 (journal style, no leading zero)
+        out.append(f"{ZJU_NAMES[v]}{mark} & {r.test_psnr:.2f} & {frac(r.test_ssim, 3)} & {r.test_lpips_x1000:.2f}"
+                   f" & {r.np_psnr:.2f} & {r.np_lpips_x1000:.2f} & {100 * r.E5_tear:.2f}"
+                   f" & {frac(r.E5_drift_median, 4)}" + r"\\")
+    out.append(r"\bottomrule\end{tabular}}\end{table}")
+    with open(os.path.join(ROOT, "report", "zju_table.tex"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     appendix_tables()
+    zju_table()
     syn = load(os.path.join(ROOT, "results/synthetic_gmm/all_runs.csv"), "synthetic")
     real = os.path.join(ROOT, "results/real/ps_all_runs.csv")
     psr, ps = load(real, "psr"), load(real, "ps")

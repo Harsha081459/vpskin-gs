@@ -149,11 +149,15 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
             params = {"poses": reg["sampler"].sample(), "shapes": cam.smpl_param["shapes"],
                       "R": reg["R"], "Th": reg["Th"]}
             lbs_w = gaussians.lweight_offset_decoder(xyz[None].detach()).permute(0, 2, 1) if gaussians.motion_offset_flag else None
-            _, posed, _, _, _ = gaussians.coarse_deform_c2source(
+            _, posed, bw, _, _ = gaussians.coarse_deform_c2source(
                 xyz[None], params, cam.big_pose_smpl_param, cam.big_pose_world_vertex[None],
                 lbs_weights=lbs_w, correct_Rs=None)
-            rest = edge_lengths(xyz, reg["edges"])
-            l_iso = iso_loss(posed[0], reg["edges"], rest, delta=opt.reg_iso_delta)
+            edges = reg["edges"]
+            if opt.reg_part_aware:   # keep only edges inside one body part, so skin may stretch across joints
+                part = bw[0].detach().argmax(-1)
+                edges = edges[part[edges[:, 0]] == part[edges[:, 1]]]
+            rest = edge_lengths(xyz, edges)
+            l_iso = iso_loss(posed[0], edges, rest, delta=opt.reg_iso_delta)
             l_vol = vol_loss(gaussians.last_transforms_cov[0])
             loss = loss + opt.lambda_iso * l_iso + opt.lambda_vol * l_vol
             reg_iso_log = 0.4 * l_iso.item() + 0.6 * reg_iso_log

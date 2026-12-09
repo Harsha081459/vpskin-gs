@@ -36,7 +36,9 @@ VARIANTS = {   # id: (skin_mode, reg_poses, use_iso, use_vol)
     "A4":  ("dqs",     "amass",       True,  False),   # C1 + C3
     "A6":  ("blend",   "amass",       True,  True),    # full method (C1 + C2 + C3)
     "A7":  ("blend",   "train",       True,  True),    # full method without unseen-pose sampling
+    "A6p": ("blend",   "amass",       True,  True),    # full method, part-aware isometry (post hoc, see report)
 }
+VARIANT_ARGS = {"A6p": "--reg_part_aware"}
 
 DATASETS = {
     "zju": {"subjects": ["my_377", "my_386", "my_387", "my_392", "my_393", "my_394"],
@@ -82,7 +84,7 @@ def run_one(ds_name, subj, vid, seed, a, li=LAMBDA_ISO, lv=LAMBDA_VOL, k=8, tag=
         reg = f"--reg_poses {poses} " + REG.format(li=li if iso else 0.0, lv=lv if vol else 0.0, k=k)
         if poses == "amass":
             reg += f" --pose_bank {a.pose_bank}"
-    extra = (f"--split_file {a.split_file} " if a.split_file else "") + extra_args
+    extra = (f"--split_file {a.split_file} " if a.split_file else "") + extra_args + " " + VARIANT_ARGS.get(vid, "")
     if os.environ.get("VPSKIN_PORT"):   # 3DGS's train.py binds a GUI socket; concurrent jobs need distinct ports
         extra += f" --port {os.environ['VPSKIN_PORT']}"
     ok = True
@@ -118,7 +120,7 @@ def main():
     ap.add_argument("--sweep", action="store_true", help="sensitivity sweep of A6 on synthetic validation")
     ap.add_argument("--dry_run", action="store_true")
     a = ap.parse_args()
-    variants = list(VARIANTS) if a.variants == ["all"] else a.variants
+    variants = [v for v in VARIANTS if v not in VARIANT_ARGS] if a.variants == ["all"] else a.variants   # all = the pre-registered 9
     fails = []
 
     if a.sweep:   # PHASE2_plan §3 sensitivity: validation split only, never test
