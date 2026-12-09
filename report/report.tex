@@ -1,4 +1,5 @@
 \documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}  % needed: XeTeX-based compilers otherwise drop Times, bold and italic
 \usepackage{amsmath,amssymb,amsthm,bm,booktabs,graphicx,xcolor,tikz}
 \usepackage[hidelinks]{hyperref}
 \usepackage{cleveref}
@@ -263,7 +264,15 @@ learned blend lands between ($V_{180}=0.44$, $r_{180}=0.74$), as in the toy exam
 (0.31--0.56), a weak preference for rigid skinning there; on real video it stays near its start (0.49--0.55)
 with no clear joint preference on ZJU-MoCap.
 \textbf{Tears drop about $5\times$} (\cref{fig:motion}). The tear rate under held-out motions falls from 1.5\% to
-0.25--0.32\% for every variant with $\mathcal L_\mathrm{iso}$; median drift falls by 35\%.
+0.25--0.32\% for every variant with $\mathcal L_\mathrm{iso}$; median drift falls by 35\%. The effect is geometric and
+hard to see in renders (\cref{fig:qual}): even where B0 tears most, the images look almost alike.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{figs/fig_qualitative.pdf}
+\caption{\textbf{Rendered avatars at unseen poses} (synthetic subject 0). \emph{Top:} the held-out frame where B0 tears
+most. \emph{Bottom:} a $180^\circ$ elbow twist. Tears fall $2.9$--$4.4\times$, but the visible change is small (stray
+splats under the arm). The SMPL surface is LBS-skinned, so it pinches at the elbow too.}\label{fig:qual}
+\end{figure}
 
 \subsection{Real Video: People-Snapshot}
 \begin{table}[!t]\centering\small\setlength{\tabcolsep}{3pt}
@@ -308,12 +317,12 @@ current PyTorch/CUDA); re-running two variants on a second account changed PSNR 
 \textbf{Motion robustness} repeats on a second real dataset: every $\mathcal L_\mathrm{iso}$ variant cuts tears from
 1.25--1.29\% to 0.23--0.31\% (A6 $5.3\times$ below B0, lower on all 6 subjects) and median drift by 28--35\%.
 
-\begin{figure*}[!t]\centering
-\includegraphics[width=0.74\textwidth]{figs/fig_motion.pdf}
-\caption{\textbf{Motion robustness on all four test sets} (20 held-out motions, mean over subjects). Without
-$\mathcal L_\mathrm{iso}$ (B0, B1, A1) 1.3--2.0\% of neighbour edges tear; with it (grey band) 0.23--0.41\%. DQS alone
-(A1) does not reduce tears: the gain comes from C3.}\label{fig:motion}
-\end{figure*}
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{figs/fig_motion.pdf}
+\caption{\textbf{Tears on all four test sets} (20 held-out motions, mean over subjects): 1.3--2.0\% of neighbour edges
+without $\mathcal L_\mathrm{iso}$, 0.23--0.41\% with it (grey band). DQS alone (A1) does not help: the gain comes from C3.
+Drift: Supp.\ Fig.~S5.}\label{fig:motion}
+\end{figure}
 
 \textbf{Cost.} Synthetic: 45 runs, 3.31 GPU-hours (C3 adds about 30\% training time); People-Snapshot: 72 runs,
 7.3 GPU-hours; ZJU-MoCap: 54 runs, 10.7 GPU-hours on a T4 (including rendering and motion evaluation). Peak memory is

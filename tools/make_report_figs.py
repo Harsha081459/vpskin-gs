@@ -9,6 +9,7 @@
 Usage: python tools/make_report_figs.py   (reads results/synthetic_gmm/all_runs.csv and results/real/ps_all_runs.csv)
 """
 import csv
+import json
 import math
 import os
 import statistics as st
@@ -125,24 +126,28 @@ def mean(rows, v, col):
 
 
 def fig_motion(syn, psr, ps, zju):
+    """fig_motion.pdf: tear rate only (report, one column). fig_motion_full.pdf: tear rate and drift (supplement)."""
     sets = [("synthetic (3D GT)", syn, BLUE), ("People-Snapshot, refined poses", psr, ORANGE),
             ("People-Snapshot, original poses", ps, AQUA), ("ZJU-MoCap", zju, YELLOW)]
-    fig, axs = plt.subplots(1, 2, figsize=(7.0, 1.7))
+    tear, drift = ("E5_tear", 100, "tear rate (%)"), ("E5_drift_median", 1, "median neighbour drift")
     x = np.arange(len(VARIANTS)); bw = 0.2
-    for ax, col, scale, lab in ((axs[0], "E5_tear", 100, "tear rate (%)"),
-                                (axs[1], "E5_drift_median", 1, "median neighbour drift")):
-        for k, (name, rows, c) in enumerate(sets):
-            vals = [mean(rows, v, col) * scale for v in VARIANTS]
-            ax.bar(x + (k - 1.5) * bw, vals, bw - 0.03, color=c, label=name, linewidth=0)
-        ax.set_xticks(x, VARIANTS)
-        ax.set_ylabel(lab)
-        ax.axvspan(2.5, 8.5, color="#f4f4f4", zorder=0, lw=0)
-        ax.text(5.5, ax.get_ylim()[1] * 0.97, "with $\\mathcal{L}_{iso}$", ha="center", va="top", fontsize=6.5,
-                color=INK2)
-        ax.grid(axis="x", visible=False)
-    axs[0].legend(loc="upper center", bbox_to_anchor=(1.1, 1.22), ncol=4, frameon=False)
-    fig.savefig(os.path.join(OUT, "fig_motion.pdf"))
-    plt.close(fig)
+    for out, panels, size, anchor, ncol in (("fig_motion.pdf", [tear], (3.45, 1.35), (0.5, 1.34), 2),
+                                            ("fig_motion_full.pdf", [tear, drift], (7.0, 1.7), (1.1, 1.22), 4)):
+        fig, axs = plt.subplots(1, len(panels), figsize=size, squeeze=False)
+        for ax, (col, scale, lab) in zip(axs[0], panels):
+            for k, (name, rows, c) in enumerate(sets):
+                vals = [mean(rows, v, col) * scale for v in VARIANTS]
+                ax.bar(x + (k - 1.5) * bw, vals, bw - 0.03, color=c, label=name, linewidth=0)
+            ax.set_xticks(x, VARIANTS)
+            ax.set_ylabel(lab)
+            ax.axvspan(2.5, 8.5, color="#f4f4f4", zorder=0, lw=0)
+            ax.text(5.5, ax.get_ylim()[1] * 0.97, "with $\\mathcal{L}_{iso}$", ha="center", va="top", fontsize=6.5,
+                    color=INK2)
+            ax.grid(axis="x", visible=False)
+        axs[0, 0].legend(loc="upper center", bbox_to_anchor=anchor, ncol=ncol, frameon=False, columnspacing=1.2,
+                         handlelength=1.2)
+        fig.savefig(os.path.join(OUT, out))
+        plt.close(fig)
 
 
 def fig_paired(psr, ps, zju):
@@ -191,6 +196,29 @@ def fig_tradeoff(syn):
     ax.set_xlim(0.1, 1.75)
     ax.legend(frameon=False, loc="upper right", fontsize=6.5)
     fig.savefig(os.path.join(OUT, "fig_tradeoff.pdf"))
+    plt.close(fig)
+
+
+def fig_qualitative():
+    """Renders from tools/make_qualitative.py: held-out frame where B0 tears most (top), 180 deg elbow twist (bottom)."""
+    src = os.path.join(ROOT, "results", "qualitative")
+    info = json.load(open(os.path.join(src, "info.json")))
+    cols = [("GT", "SMPL surface"), ("B0", "B0 GauHuman"), ("A3", "A3 iso@prior"), ("A6", "A6 full")]
+    rows = [("worst", (255, 190, 515, 450)), ("twist", (140, 240, 540, 640))]
+    fig, axs = plt.subplots(2, 4, figsize=(3.45, 1.78), gridspec_kw={"wspace": 0.03, "hspace": 0.03})
+    for r, (tag, box) in enumerate(rows):
+        for c, (v, name) in enumerate(cols):
+            ax = axs[r, c]
+            ax.imshow(plt.imread(os.path.join(src, f"{tag}_v0_{v}.png"))[box[1]:box[3], box[0]:box[2], :3])
+            ax.set_xticks([]); ax.set_yticks([])
+            for sp in ax.spines.values():
+                sp.set_visible(False)
+            if r == 0:
+                ax.set_title(name, fontsize=6, pad=2)
+            if v != "GT":
+                ax.text(0.97, 0.03, f"tears {100 * info[v]['tear_' + tag]:.1f}%", transform=ax.transAxes, ha="right",
+                        va="bottom", fontsize=5.5, color="white")
+    fig.savefig(os.path.join(OUT, "fig_qualitative.pdf"), dpi=400)
     plt.close(fig)
 
 
@@ -288,6 +316,7 @@ def main():
     zju = load(os.path.join(ROOT, "results/real/zju_all_runs.csv"), "zju")
     assert syn and psr and ps and zju, (len(syn), len(psr), len(ps), len(zju))
     fig_toy_limb(); fig_prop1(); fig_motion(syn, psr, ps, zju); fig_paired(psr, ps, zju); fig_tradeoff(syn)
+    fig_qualitative()
     print("wrote", sorted(f for f in os.listdir(OUT) if f.startswith("fig_")))
 
 

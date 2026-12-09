@@ -1,4 +1,5 @@
 \documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}  % needed: XeTeX-based compilers otherwise drop Times, bold and italic
 \usepackage{amsmath,amssymb,amsthm,bm,booktabs,graphicx,xcolor,tikz}
 \usepackage[hidelinks]{hyperref}
 \usepackage{cleveref}
@@ -68,7 +69,7 @@ Chamfer distance (Sec.~VII of the main report).
 3D error near joints). The blend field (A6) recovers part of DQS's error (A4).}\label{fig:tradeoff}
 \end{figure}
 
-\section{Joint Sweeps on Trained Avatars}
+\section{Joint Sweeps and Motion Robustness}
 \Cref{fig:twist} measures Prop.~1 of the main report on the trained synthetic avatars rather than the toy limb: each joint is
 swept from $0$ to $180^\circ$ and we average $|\det M|$ over the Gaussians near it.
 \begin{figure}[!h]\centering
@@ -86,6 +87,11 @@ sits between.}\label{fig:twist}
 \caption{Prop.~1 of the main report: the volume LBS keeps for a Gaussian with weights $(1-w,w)$ on two bones at
 relative angle $\theta$. Halfway between two bones ($w=\tfrac12$) a half-turn removes all volume.}\label{fig:prop1}
 \end{figure}
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.85\textwidth]{figs/fig_motion_full.pdf}
+\caption{Tear rate and median neighbour drift on all four test sets (20 held-out motions, mean over subjects). The main
+report shows the left panel.}\label{fig:motion_full}
+\end{figure*}
 
 \section{Sensitivity}\label{app:sens}
 On synthetic subject 0, scaling both $\lambda$ by $\{0.1,1,10\}$ gives median drift 0.032 / 0.026 / 0.021; $k\in\{4,16\}$
