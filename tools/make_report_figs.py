@@ -26,7 +26,7 @@ from vpskin.skinning import skin, volume_factor  # noqa: E402
 
 OUT = os.path.join(ROOT, "report", "figs")
 # validated categorical palette (light surface), fixed order; text stays in text inks
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"   # categorical slots 1-4, validated
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 plt.rcParams.update({
     "font.family": "serif", "font.size": 7.5, "axes.titlesize": 8, "axes.labelsize": 7.5,
@@ -124,31 +124,32 @@ def mean(rows, v, col):
     return st.mean(x) if x else float("nan")
 
 
-def fig_motion(syn, psr, ps):
+def fig_motion(syn, psr, ps, zju):
     sets = [("synthetic (3D GT)", syn, BLUE), ("People-Snapshot, refined poses", psr, ORANGE),
-            ("People-Snapshot, original poses", ps, AQUA)]
+            ("People-Snapshot, original poses", ps, AQUA), ("ZJU-MoCap", zju, YELLOW)]
     fig, axs = plt.subplots(1, 2, figsize=(7.0, 1.7))
-    x = np.arange(len(VARIANTS)); bw = 0.26
+    x = np.arange(len(VARIANTS)); bw = 0.2
     for ax, col, scale, lab in ((axs[0], "E5_tear", 100, "tear rate (%)"),
                                 (axs[1], "E5_drift_median", 1, "median neighbour drift")):
         for k, (name, rows, c) in enumerate(sets):
             vals = [mean(rows, v, col) * scale for v in VARIANTS]
-            ax.bar(x + (k - 1) * bw, vals, bw - 0.03, color=c, label=name, linewidth=0)
+            ax.bar(x + (k - 1.5) * bw, vals, bw - 0.03, color=c, label=name, linewidth=0)
         ax.set_xticks(x, VARIANTS)
         ax.set_ylabel(lab)
         ax.axvspan(2.5, 8.5, color="#f4f4f4", zorder=0, lw=0)
         ax.text(5.5, ax.get_ylim()[1] * 0.97, "with $\\mathcal{L}_{iso}$", ha="center", va="top", fontsize=6.5,
                 color=INK2)
         ax.grid(axis="x", visible=False)
-    axs[0].legend(loc="upper center", bbox_to_anchor=(1.1, 1.22), ncol=3, frameon=False)
+    axs[0].legend(loc="upper center", bbox_to_anchor=(1.1, 1.22), ncol=4, frameon=False)
     fig.savefig(os.path.join(OUT, "fig_motion.pdf"))
     plt.close(fig)
 
 
-def fig_paired(psr, ps):
+def fig_paired(psr, ps, zju):
     fig, axs = plt.subplots(1, 2, figsize=(3.45, 1.6), sharey=True)
     for ax, (a, b, title) in zip(axs, (("A2", "A3", "LBS + iso: A2 → A3"), ("A7", "A6", "full: A7 → A6"))):
-        for rows, c, name in ((psr, ORANGE, "refined poses"), (ps, AQUA, "original poses")):
+        for rows, c, name in ((psr, ORANGE, "PS, refined poses"), (ps, AQUA, "PS, original poses"),
+                              (zju, YELLOW, "ZJU-MoCap")):
             subs = sorted({r["subject"] for r in rows})
             for s in subs:
                 ya = [float(r["E5_drift_median"]) for r in rows if r["variant"] == a and r["subject"] == s][0]
@@ -160,7 +161,8 @@ def fig_paired(psr, ps):
         ax.set_title(title, color=INK)
         ax.grid(axis="x", visible=False)
     axs[0].set_ylabel("median drift (per subject)")
-    fig.legend(loc="upper center", bbox_to_anchor=(0.55, -0.1), ncol=2, frameon=False, fontsize=6.5)
+    h, l = axs[0].get_legend_handles_labels()       # one entry per dataset, not one per panel
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.55, -0.1), ncol=3, frameon=False, fontsize=6.5)
     fig.savefig(os.path.join(OUT, "fig_paired.pdf"))
     plt.close(fig)
 
@@ -261,8 +263,9 @@ def main():
     syn = load(os.path.join(ROOT, "results/synthetic_gmm/all_runs.csv"), "synthetic")
     real = os.path.join(ROOT, "results/real/ps_all_runs.csv")
     psr, ps = load(real, "psr"), load(real, "ps")
-    assert syn and psr and ps, (len(syn), len(psr), len(ps))
-    fig_toy_limb(); fig_prop1(); fig_motion(syn, psr, ps); fig_paired(psr, ps); fig_tradeoff(syn)
+    zju = load(os.path.join(ROOT, "results/real/zju_all_runs.csv"), "zju")
+    assert syn and psr and ps and zju, (len(syn), len(psr), len(ps), len(zju))
+    fig_toy_limb(); fig_prop1(); fig_motion(syn, psr, ps, zju); fig_paired(psr, ps, zju); fig_tradeoff(syn)
     print("wrote", sorted(f for f in os.listdir(OUT) if f.startswith("fig_")))
 
 

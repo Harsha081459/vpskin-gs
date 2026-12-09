@@ -35,8 +35,9 @@ blends LBS and DQS; and (iv) image-free isometry and volume losses at poses samp
 is constrained exactly where the video gives no supervision. A pre-registered 9-variant ablation on synthetic subjects
 with 3D ground truth (45 runs) confirms the analysis (25\% of the elbow volume kept at a $180^\circ$ twist under LBS,
 100\% under DQS) and cuts tears under unseen motion $5\times$ at a 0.12\,dB image cost, while the isometry loss raises
-3D error near joints by 0.15\,cm. On real monocular video (People-Snapshot, 72 runs) image quality stays within
-0.12\,dB of GauHuman, tears drop $6\times$, and motion-prior poses beat training poses in 16 of 16 paired comparisons.
+3D error near joints by 0.15\,cm. On two real datasets (People-Snapshot, 72 runs; ZJU-MoCap on GauHuman's split,
+54 runs, our baseline within 0.42\,dB of its published PSNR) image quality stays within 0.12\,dB of GauHuman, tears
+drop $5$--$6\times$, and motion-prior poses give lower drift than training poses in all 28 paired comparisons.
 Training never needs more than 1.5\,GB of GPU memory.
 \end{abstract}
 
@@ -67,7 +68,7 @@ pre-registered ablation. Our contributions, in order of novelty:
 \begin{enumerate}
 \item \textbf{Regularisation where the video is silent (C3).} Image-free isometry and volume losses at poses drawn
 from a motion prior, disjoint from the test motions. Prior losses act only at training poses; this one gives our
-clearest real-video evidence (lower drift in 16 of 16 paired comparisons).
+clearest real-video evidence (lower drift in all 28 paired comparisons on two real datasets).
 \item \textbf{The volume LBS gives a Gaussian (\cref{prop:lbs}).} A closed-form, per-primitive account of the
 candy-wrapper artefact, checked on trained avatars.
 \item \textbf{Volume-exact skinning of Gaussians (C1, \cref{prop:dqs}).} DQS of both centres and covariances, with a
@@ -216,7 +217,9 @@ directly, so the true mesh of every frame is exact rather than exported.
 the novel-pose train/test split and the Anim-NeRF-refined SMPL fits~\cite{animnerf} that 3DGS-Avatar~\cite{3dgsavatar}
 and InstantAvatar~\cite{instantavatar} use; we also run the dataset's original fits. Metrics follow 3DGS-Avatar's
 evaluator: full frame, black background, and LPIPS-AlexNet computed as in its code release, next to GauHuman's
-LPIPS-VGG.
+LPIPS-VGG. \emph{ZJU-MoCap}~\cite{zjumocap,peng2023implicit} (6 subjects, 23 synchronised cameras) with GauHuman's own
+split and settings: train on camera 4 (100 frames), test on the 22 other cameras (novel view) and on held-out frames
+(novel pose), half resolution, 1200 iterations; metrics as in GauHuman's code.
 
 \textbf{Metrics.} E4: PSNR/SSIM/LPIPS on held-out motions; Chamfer distance to the ground-truth mesh (Gaussian centres
 with $\alpha>0.5$), overall and within 10\,cm of shoulders, elbows, wrists, hips and knees. E5 (20 held-out motions, no
@@ -294,17 +297,26 @@ variant cuts the tear rate $5$--$6\times$ (1.99\%$\to$0.32--0.39\%) and median d
 (A6$-$B0: $-0.02$ to $+0.02$\,dB per subject). The volume picture is the same as on synthetic data: LBS keeps 26\% at a
 $180^\circ$ twist, DQS 100\%, and the blend 54\% (mean $\beta=0.55$).
 
+\subsection{Real Video: ZJU-MoCap}
+\input{zju_table.tex}
+\Cref{tab:zju} follows GauHuman's protocol exactly. \textbf{Baseline:} our B0 reaches 30.92\,dB / .963 / 33.1, 0.42\,dB
+and 2.6 LPIPS$^*$ below GauHuman's published numbers, a typical gap for a re-run on different hardware (Kaggle T4,
+current PyTorch/CUDA); re-running two variants on a second account changed PSNR by at most 0.03\,dB.
+\textbf{Image quality} is unchanged: all nine variants lie within 0.04\,dB PSNR on novel views and novel poses.
+\textbf{Motion robustness} repeats on a second real dataset: every $\mathcal L_\mathrm{iso}$ variant cuts tears from
+1.25--1.29\% to 0.23--0.31\% (A6 $5.3\times$ below B0, lower on all 6 subjects) and median drift by 28--35\%.
+
 \begin{figure*}[!t]\centering
 \includegraphics[width=0.9\textwidth]{figs/fig_motion.pdf}
-\caption{\textbf{Motion robustness on all three datasets} (20 held-out motions, mean over subjects). Variants without
-$\mathcal L_\mathrm{iso}$ (B0, B1, A1) tear 1.4--2.0\% of neighbour edges; every variant with it (grey band) tears
-0.25--0.41\%. Skinning alone (A1 DQS) does not reduce tears, so the gain comes from C3.}\label{fig:motion}
+\caption{\textbf{Motion robustness on all four test sets} (20 held-out motions, mean over subjects). Variants without
+$\mathcal L_\mathrm{iso}$ (B0, B1, A1) tear 1.3--2.0\% of neighbour edges; every variant with it (grey band) tears
+0.23--0.41\%. Skinning alone (A1 DQS) does not reduce tears, so the gain comes from C3.}\label{fig:motion}
 \end{figure*}
 
-\textbf{Cost.} The 45 synthetic runs took 3.31 GPU-hours (training 77\,s for B0 to 118\,s for A7; C3 adds about 30\%),
-the 72 People-Snapshot runs 7.3 GPU-hours including crashed attempts. Peak memory: 1.5\,GB in training, 3.4\,GB in any
-step. Rendering speed is unchanged (470--600 FPS, GPU-synchronised), and every model stays far below the brief's
-200k-Gaussian budget (10--18k Gaussians after densification, all variants and datasets).
+\textbf{Cost.} Synthetic: 45 runs, 3.31 GPU-hours (C3 adds about 30\% training time); People-Snapshot: 72 runs,
+7.3 GPU-hours; ZJU-MoCap: 54 runs, 10.7 GPU-hours on a T4 (including rendering and motion evaluation). Peak memory is
+1.5\,GB in training and 3.4\,GB in any step; rendering speed is unchanged (470--600 FPS on an RTX 4060 Ti, 220--390 on a
+T4); every model has 10--18k Gaussians, far below the brief's 200k budget.
 
 \section{Ablations and Discussion}\label{sec:ablations}
 \textbf{C1 alone (B0$\to$A1)} is free in image quality ($-0.05$\,dB) and fixes volume exactly, but raises joint
@@ -315,48 +327,41 @@ same tear rate (0.25--0.28\%) and the same Chamfer, so our prediction that motio
 \emph{failed} there. The synthetic training motion is itself sampled from the prior, so it already covers much of the
 test pose space. On People-Snapshot the subject only turns in an A-pose, and the prediction \emph{holds}
 (\cref{fig:paired} in the appendix): A3 has lower median drift than A2, and A6 lower than A7, for all 4 subjects under both pose sets
-(16 of 16 paired comparisons; 0.002--0.005 each, about 10\%), and A3 has the lower tear rate in all 8. Pose noise (A3n)
-lands in between. So prior sampling helps exactly when the training video's pose range is narrow, which is the case it
-was designed for.
+(16 of 16 paired comparisons; 0.002--0.005 each, about 10\%), and A3 has the lower tear rate in all 8. ZJU-MoCap
+confirms it on a second dataset: A3 beats A2 and A6 beats A7 on drift \emph{and} tears for all 6 subjects (24 of 24).
+Pose noise (A3n) lands in between on both. So prior sampling helps when the training video's pose range is narrower than
+the motions the avatar will be driven with, which is the case it was designed for.
 
-\textbf{Isometry costs accuracy near joints} (\cref{fig:tradeoff}). Every $\mathcal L_\mathrm{iso}$ variant raises
+\textbf{Isometry costs accuracy near joints} (\cref{fig:tradeoff} in the appendix). Every $\mathcal L_\mathrm{iso}$ variant raises
 joint Chamfer by 0.12--0.15\,cm (B0 1.20 vs A6 1.35, 15$\times$ the seed spread), so our pre-registered prediction of a
 Chamfer \emph{improvement} failed. The ground-truth skin itself stretches and compresses near joints (SMPL's pose
 correctives), so an isometry prior fights real deformation there. A part-aware variant (edges only within one body
 part) is the obvious next step; we did not run it, to keep the ablation pre-registered.
 
-\begin{figure}[!t]\centering
-\includegraphics[width=\linewidth]{figs/fig_tradeoff.pdf}
-\caption{\textbf{The trade-off on synthetic data.} Isometry moves every variant left (far fewer tears) and up (larger
-3D error near joints). The blend field (A6) recovers part of DQS's error (A4).}\label{fig:tradeoff}
-\end{figure}
-
 \textbf{Blend (A4$\to$A6)} recovers 0.05\,cm of A4's joint Chamfer and halves its bulge, as designed. Results are
 stable to $\lambda$, $k$ and the $\beta$ start (Appendix~\ref{app:sens}).
 
 \section{Limitations}
-(1) \textbf{Real video is People-Snapshot only, one seed.} The ZJU-MoCap licence request did not complete in time, so
-GauHuman's published ZJU split (PSNR 31.34) is not reproduced; the code supports it (\texttt{make\_splits.py}).
-Real video has no 3D ground truth, so the joint-accuracy cost of $\mathcal L_\mathrm{iso}$ is measured on synthetic
-data only. We did not tune GauHuman's schedule for People-Snapshot, which explains part of the gap to 3DGS-Avatar.
+(1) \textbf{Real video uses one seed} (a re-run of two ZJU variants agreed to 0.03\,dB), and our ZJU baseline is
+0.42\,dB below GauHuman's published PSNR. Real video has no 3D ground truth, so the joint-accuracy cost of
+$\mathcal L_\mathrm{iso}$ is measured on synthetic data only. We did not tune GauHuman's schedule for People-Snapshot,
+which explains part of the gap to 3DGS-Avatar.
 (2) The synthetic ground truth is SMPL, which is itself LBS plus learned correctives; it favours LBS-like deformation.
 (3) The train/test pose separation uses mixture components, weaker than disjoint motion datasets (e.g.\ AMASS subsets).
 (4) Held-out motions are moderate: no variant produces holes, so the hole metric does not separate them.
 
 \section{Reproducibility}
-The repository holds every script, the frozen configuration and all logs (\texttt{results/}).
-\texttt{tools/ps2\_server.sh} rebuilds the environment and runs the synthetic study unattended;
-\texttt{tools/ps2\_psr2.sh} and \texttt{ps2\_finalize.sh} run the People-Snapshot study and write \texttt{results/real/}
-(\texttt{lpips\_alex.py} recomputes 3DGS-Avatar's LPIPS from the saved renders). \texttt{tools/make\_report\_figs.py}
-redraws every figure and appendix table of this report from the committed CSVs. The Kaggle notebook runs the pipeline
-on a T4; its default smoke mode needs no licensed data. SMPL, the SMPLify prior, People-Snapshot and the Anim-NeRF
-poses need the user's own licence or download; nothing licensed is redistributed.
+Every script, configuration, log and per-run CSV is in the repository; the README gives one command per study
+(synthetic, People-Snapshot, ZJU-MoCap), and \texttt{tools/make\_report\_figs.py} redraws every figure and table of
+this report from the committed CSVs. The Kaggle notebook runs the pipeline on a T4 (verified end to end on Kaggle's
+current image); its smoke mode needs no licensed data. SMPL, the SMPLify prior, People-Snapshot, the Anim-NeRF poses
+and ZJU-MoCap need the user's own licence; nothing licensed is redistributed.
 
 \section{Conclusion}
-LBS provably shrinks Gaussians at twisting joints, and rigid DQS skinning removes that exactly. On both synthetic and
-real video, the image-free isometry loss cuts tears under unseen motion $5$--$6\times$ without changing image quality,
-and on real video it works best when its poses come from a motion prior. The price is lower 3D accuracy near joints,
-which points to part-aware rigidity as the next step.
+LBS provably shrinks Gaussians at twisting joints, and rigid DQS skinning removes that exactly. On synthetic data and two
+real datasets, the image-free isometry loss cuts tears under unseen motion $5$--$6\times$ without changing image quality,
+and on both real datasets it works best when its poses come from a motion prior; its price is lower 3D accuracy
+near joints.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
@@ -370,8 +375,8 @@ fits matter a lot per subject: the mean PSNR gain of the refined poses (+0.5\,dB
 and $+0.4$ to $+2.4$\,dB on the others, while LPIPS$^\mathrm{A}$ improves on all four subjects.
 
 \section{Seed Spread and Paired Pose-Source Comparisons}
-\Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 16 paired
-pose-source comparisons on People-Snapshot behind \cref{sec:ablations}.
+\Cref{tab:seeds} repeats the key pair (B0, A6) over three seeds; \cref{fig:paired} shows the 28 paired
+pose-source comparisons (drift) on People-Snapshot and ZJU-MoCap behind \cref{sec:ablations}.
 \begin{table}[!h]\centering\small\setlength{\tabcolsep}{4pt}
 \caption{B0 vs A6 over 3 seeds $\times$ 3 subjects (mean $\pm$ std over seeds of the subject mean).}\label{tab:seeds}
 \begin{tabular}{lcccc}\toprule
@@ -382,7 +387,16 @@ A6 & 33.04$\pm$0.03 & 1.351$\pm$0.009 & 0.049 & 0.024\\\bottomrule
 \begin{figure}[!h]\centering
 \includegraphics[width=\linewidth]{figs/fig_paired.pdf}
 \caption{\textbf{Motion-prior poses beat training poses on real video.} Each line is one People-Snapshot subject under
-one pose set; every one of the 16 lines goes down.}\label{fig:paired}
+one pose set, or one ZJU-MoCap subject; every one of the 28 lines goes down.}\label{fig:paired}
+\end{figure}
+
+\section{The Accuracy--Robustness Trade-off}
+\Cref{fig:tradeoff} plots, for every synthetic variant, tears under held-out motion against joint
+Chamfer distance (\cref{sec:ablations}).
+\begin{figure}[!h]\centering
+\includegraphics[width=\linewidth]{figs/fig_tradeoff.pdf}
+\caption{\textbf{The trade-off on synthetic data.} Isometry moves every variant left (far fewer tears) and up (larger
+3D error near joints). The blend field (A6) recovers part of DQS's error (A4).}\label{fig:tradeoff}
 \end{figure}
 
 \section{Joint Sweeps on Trained Avatars}

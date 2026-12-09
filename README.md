@@ -89,7 +89,7 @@ gradients of padding pixels out of bounds (missing braces). It only crashes, at 
 **Baseline target** (GauHuman Table 1, ZJU average): PSNR 31.34, SSIM 0.965, LPIPS\* 30.51.
 
 ## Results
-### Synthetic with 3D ground truth (`results/synthetic_gmm/`, 3 subjects, seed 0; report Tables 1–2)
+### Synthetic with 3D ground truth (`results/synthetic_gmm/`, 3 subjects, seed 0; report Table I, seeds in Table VI)
 
 | Variant | PSNR↑ | LPIPS*↓ | CD cm↓ | CD joints cm↓ | Tear %↓ | elbow 180° V / r |
 |---|---|---|---|---|---|---|
@@ -102,7 +102,7 @@ All 9 variants, seeds and cost: `results/synthetic_gmm/tables.md`. Over 3 seeds 
 **Reading:** image quality unchanged; Prop. 1 confirmed on trained avatars; tears 5× fewer; but joint Chamfer is worse with the isometry prior, and on synthetic data motion-prior poses are no better than training poses (both pre-registered predictions failed; see report §7).
 **Cost:** 45 training runs + rendering + evaluation = 3.31 GPU-h on one RTX 4060 Ti; peak allocated VRAM 1.5 GB (training), 3.4 GB (any step).
 
-### Real video: People-Snapshot (`results/real/`, report Table 3)
+### Real video: People-Snapshot (`results/real/ps_*`, report Table II)
 3DGS-Avatar's novel-pose split, Anim-NeRF-refined poses, 4 subjects, seed 0, 2000 iterations; LPIPS-A = AlexNet ×1000 as in 3DGS-Avatar's evaluator. Mean over subjects:
 
 | Method | PSNR↑ | SSIM↑ | LPIPS-A↓ | Tear %↓ | Median drift↓ | twist 180° V / r |
@@ -118,4 +118,20 @@ All 9 variants, seeds and cost: `results/synthetic_gmm/tables.md`. Over 3 seeds 
 Per-subject numbers for all 9 variants: `results/real/ps_refined_poses.md`; the same study on the dataset's original SMPL fits: `ps_original_poses.md` (B0 30.99 dB, LPIPS-A 39.3); every metric per run: `ps_all_runs.csv`.
 **Reading:** PSNR within 0.12 dB across all variants and 0.54 dB of 3DGS-Avatar (which trains much longer and adds a non-rigid network); tears 6× fewer; and here, unlike on synthetic data, motion-prior poses beat training poses: lower drift for A3 vs A2 and A6 vs A7 in all 16 subject × pose-set pairs. People-Snapshot's training video is a single turning A-pose, the narrow-pose case C3 targets.
 **Cost:** 72 runs, 7.3 GPU-h including crashed attempts; training 3–5 min per run, peak 1.1 GB.
-**Not done:** ZJU-MoCap (licence did not arrive in time; the code path exists, `--datasets zju`).
+
+### Real video: ZJU-MoCap (`results/real/zju_*`, report Table III)
+GauHuman's own protocol: train on camera 4 (frames 0–495, step 5), test on the 22 other cameras (novel view) and on held-out frames (novel pose), 1200 iterations, 6 subjects, seed 0, LPIPS\* = VGG ×1000. Mean over subjects:
+
+| Method | NV PSNR↑ | SSIM↑ | LPIPS\*↓ | NP PSNR↑ | NP LPIPS\*↓ | Tear %↓ | Median drift↓ |
+|---|---|---|---|---|---|---|---|
+| GauHuman (published) | 31.34 | 0.965 | 30.51 | – | – | – | – |
+| B0 GauHuman (ours) | 30.92 | 0.963 | 33.06 | 30.62 | 33.09 | 1.27 | 0.0353 |
+| A1 DQS (C1) | 30.92 | 0.963 | 33.24 | 30.60 | 33.15 | 1.29 | 0.0353 |
+| A2 LBS + iso @ training poses | 30.89 | 0.962 | 33.24 | 30.58 | 33.21 | 0.31 | 0.0253 |
+| A3 LBS + iso @ prior (C3) | 30.90 | 0.962 | 33.32 | 30.59 | 33.31 | **0.23** | 0.0231 |
+| A6 full (C1+C2+C3) | 30.90 | 0.962 | 33.35 | 30.59 | 33.36 | 0.24 | **0.0228** |
+
+All 9 variants: `results/real/zju_tables.md`; every metric per run: `zju_all_runs.csv`; cost log: `zju_cost_log.csv`.
+**Reading:** our GauHuman baseline is 0.42 dB below the published PSNR (re-run on a Kaggle T4 with current PyTorch/CUDA; a second run of two variants on another account agreed to 0.03 dB). All variants lie within 0.04 dB; tears drop 5.3× (B0 → A6, lower on all 6 subjects); and motion-prior poses again beat training poses: A3 < A2 and A6 < A7 on drift and tears for all 6 subjects (24/24).
+**Cost:** 54 runs, 10.7 GPU-h on one Kaggle T4 session (2 GPUs), including rendering and motion evaluation; training ~5 min per run, peak 1.1 GB.
+**Run it:** `python tools/run_experiments.py --datasets zju --variants all $P` after the data step above, or `bash tools/ps2_zju.sh <folder with CoreView_*.tar.gz>` on a server.

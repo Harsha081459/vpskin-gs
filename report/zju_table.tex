@@ -1,0 +1,17 @@
+\begin{table}[!t]\centering\small\setlength{\tabcolsep}{2.6pt}
+\caption{ZJU-MoCap, GauHuman's protocol (train on view 4, 100 frames, 1200 iterations; novel views: 22 held-out cameras; novel poses: held-out frames). Mean over 6 subjects, seed 0. LPIPS$^*$ = LPIPS-VGG$\times10^3$. Tear (\%) and median drift under 20 held-out motions.}\label{tab:zju}
+\resizebox{\linewidth}{!}{\begin{tabular}{lccccccc}\toprule
+ & \multicolumn{3}{c}{novel view} & \multicolumn{2}{c}{novel pose} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+ & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$^*\!\downarrow$ & PSNR$\uparrow$ & LPIPS$^*\!\downarrow$ & Tear$\downarrow$ & Drift$\downarrow$\\\midrule
+GauHuman (pub.)~\cite{gauhuman} & 31.34 & .965 & 30.51 & -- & -- & -- & --\\\midrule
+B0 GauHuman (ours) & 30.92 & .963 & 33.06 & 30.62 & 33.09 & 1.27 & .0353\\
+B1 quat.\ avg. & 30.93 & .963 & 33.11 & 30.62 & 33.12 & 1.25 & .0354\\
+A1 DQS & 30.92 & .963 & 33.24 & 30.60 & 33.15 & 1.29 & .0353\\
+A2 iso@train & 30.89 & .962 & 33.24 & 30.58 & 33.21 & 0.31 & .0253\\
+A3 iso@prior & 30.90 & .962 & 33.32 & 30.59 & 33.31 & 0.23 & .0231\\
+A3n iso@noise & 30.90 & .962 & 33.27 & 30.59 & 33.28 & 0.29 & .0245\\
+A4 DQS+iso & 30.92 & .962 & 33.38 & 30.61 & 33.38 & 0.29 & .0230\\
+A6 full & 30.90 & .962 & 33.35 & 30.59 & 33.36 & 0.24 & .0228\\
+A7 full@train & 30.90 & .962 & 33.18 & 30.60 & 33.13 & 0.31 & .0252\\
+\bottomrule\end{tabular}}\end{table}
