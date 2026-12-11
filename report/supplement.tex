@@ -11,6 +11,7 @@
 \crefname{section}{Sec.}{Secs.}
 \crefname{appendix}{App.}{Apps.}
 
+\newcommand{\fm}{A6ft}
 \renewcommand{\thesection}{S\arabic{section}}
 \renewcommand{\thetable}{S\arabic{table}}
 \renewcommand{\thefigure}{S\arabic{figure}}
@@ -35,7 +36,8 @@
 \maketitle
 This supplement holds the per-subject tables, seed spread, paired comparisons, trade-off plot, joint sweeps,
 sensitivity analysis and the rasterizer bug report referenced from the main report. Every number is regenerated from
-the CSVs in the repository's \texttt{results/} folder by \texttt{tools/make\_report\_figs.py}.
+the CSVs in the repository's \texttt{results/} folder by \texttt{tools/make\_report\_figs.py}. The checks in Sec.~VIII
+of the main report are recomputed by \texttt{tools/aggregate.py} into \texttt{results/ta/}.
 
 \section{Per-Subject Real-Video Results}
 \input{appendix_tables.tex}
@@ -131,5 +133,132 @@ the last 16-pixel tile, and read past the end of the buffers. At $512^2$ (ZJU-Mo
 padding pixels, so GauHuman's own benchmarks never trigger it; at $540^2$ they do. Adding the braces leaves every
 in-image value unchanged, so runs that finished before the fix stay valid. A configuration that had failed three
 attempts in a row then succeeded twice.
+
+\section{Checks Requested After the Main Results}\label{app:checks}
+These are the per-subject numbers behind Sec.~VIII of the main report. The decision rules were fixed before the runs.
+\texttt{results/ta/decisions.json} records the verdicts, and \texttt{results/ta/tables.md} is the full generated table.
+
+\subsection{Learning the Blend}
+A6f holds $\beta$ at $\tfrac12$. A6 was first trained on an RTX 4060 Ti and A6f on the lab GPU, and that change of
+hardware moves joint Chamfer by up to 0.05\,cm, which is the size of the gap. The first reading, mixing the two GPUs,
+has A6 lower on 2 of 3 original subjects and on all 3 new ones. A6 was then retrained on the lab GPU (run tag
+\texttt{-lab}); that matched reading decides, and it is the table below. A6 is lower on 1 of 3 original subjects and
+on all 3 new ones. Mean tear rate: 0.04 points lower for A6, inside the allowed 0.05. The rule requires all 3 original
+subjects, so learning $\beta$ is not needed. The same comparison with the 20\% tolerance, A6t against A6ft, is 1 of 3
+and 3 of 3. $\beta$ stayed at 0.500 in every region of all 20 fixed-beta runs.
+
+\begin{table}[!tbp]\centering\small\setlength{\tabcolsep}{3.5pt}
+\caption{Joint Chamfer (cm) of learned $\beta$ (A6, retrained on the same GPU) against $\beta=\tfrac12$ (A6f).
+Negative means learning is closer to the true surface.}\label{tab:ta3}
+\begin{tabular}{lcccc}\toprule
+Subject & A6 & A6f & difference & tears, A6 / A6f (\%)\\\midrule
+subj0 & 1.347 & 1.380 & $-0.032$ & 0.26 / 0.25\\
+subj1 & 1.363 & 1.323 & $+0.040$ & 0.26 / 0.25\\
+subj2 & 1.385 & 1.374 & $+0.011$ & 0.36 / 0.37\\
+subj3 & 1.571 & 1.595 & $-0.024$ & 2.80 / 2.99\\
+subj4 & 1.344 & 1.360 & $-0.016$ & 0.18 / 0.20\\
+subj5 & 1.369 & 1.378 & $-0.009$ & 0.25 / 0.27\\\bottomrule
+\end{tabular}\end{table}
+
+On People-Snapshot (refined poses, mean of 4 subjects, seed 0; A6 is the lab-GPU re-run) the fixed blend matches or
+beats the learned one. \fm\ is best on both PSNR and tears.
+
+\begin{table}[!tbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{People-Snapshot, the variants of the blend check.}\label{tab:ta3real}
+\begin{tabular}{lcccc}\toprule
+ & PSNR & tears (\%) & drift & $V_{180}$\\\midrule
+B0 & 31.52 & 1.99 & 0.050 & 0.26\\
+A6 & 31.48 & 0.32 & 0.028 & 0.56\\
+A6f & 31.56 & 0.37 & 0.028 & 0.52\\
+A6t & 31.53 & 0.24 & 0.041 & 0.65\\
+\fm & 31.62 & 0.24 & 0.041 & 0.51\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{The Tolerance on the Full Method}
+\fm\ against A6f is lower in joint Chamfer and in the off-surface share on all 3 original subjects, with a mean tear
+rate of 0.25\% against half of B0's 0.77\%. The same holds on the 3 new subjects (3 of 3; tear rate 0.79\% against half
+of B0's 1.58\%). The tolerance stays on, and \fm\ is the final method.
+
+Over 3 seeds the tolerance already pays on A3, which is the comparison the main report quotes. Synthetic subjects:
+B0 has joint Chamfer $1.201\pm0.011$ and a tear rate of 1.53\%; A3 has $1.341\pm0.005$; A3t has $1.274\pm0.005$, a
+tear rate of 0.25\% and PSNR $33.14\pm0.05$ (B0: $33.17\pm0.05$). The off-surface share is $2.3\pm0.04\%$ (B0),
+$5.7\pm0.02\%$ (A3) and $3.3\pm0.1\%$ (A3t). People-Snapshot, 3 seeds: B0 has PSNR $31.61\pm0.07$ and tears
+$1.88\pm0.11\%$; A3t has $31.62\pm0.11$ and $0.23\%$.
+
+\subsection{One Clothed Subject}
+CAPE subject 00145, clothing \emph{shortlong}, is the one non-SMPL ground truth. The scan is registered to the SMPL
+topology. We remove root rotation and translation and fit 10 SMPL shape coefficients to the body; across 156 frames
+the clothed surface is 2.10--2.36\,cm from that body (mean) and its centroid shifts by at most 1.02\,cm. Training uses
+\texttt{shortlong\_hips}; the four test motions are \texttt{pose\_model}, \texttt{punching}, \texttt{simple} and
+\texttt{twist\_tilt\_left}. The subject is in no average in the main report.
+
+\begin{table}[!tbp]\centering\small\setlength{\tabcolsep}{3.5pt}
+\caption{CAPE subject, seed 0. Joint and overall Chamfer in cm.}\label{tab:cape}
+\begin{tabular}{lccccc}\toprule
+ & CD$_\mathrm{jnt}$ & CD & PSNR & tears (\%) & $V_{180}$\\\midrule
+B0 & 1.611 & 1.458 & 29.19 & 1.62 & 0.25\\
+A1 & 1.597 & 1.454 & 29.23 & 1.74 & 1.00\\
+A3 & 1.875 & 1.526 & 29.10 & 0.39 & 0.27\\
+A4 & 1.886 & 1.519 & 29.10 & 0.47 & 1.00\\
+A6 & 1.818 & 1.517 & 29.12 & 0.41 & 0.45\\
+A3t & 1.720 & 1.465 & 29.16 & 0.29 & 0.26\\
+A6f & 1.881 & 1.537 & 29.10 & 0.40 & 0.52\\
+\fm & 1.719 & 1.469 & 29.12 & 0.29 & 0.51\\\bottomrule
+\end{tabular}\end{table}
+
+Paired differences in joint Chamfer, on this subject only: A1$-$B0 $= -0.015$\,cm, so DQS is closer, the reverse of
+the $+0.05$\,cm on SMPL ground truth; A4$-$A3 $= +0.011$\,cm; A6$-$A4 $= -0.068$\,cm; A6f$-$A6 $= +0.063$\,cm.
+Isometry (A3 against B0) costs 0.26\,cm and the tolerance returns 0.16\,cm of it.
+
+\subsection{Captured Motion}
+Twenty AMASS sequences, ACCAD and BMLmovi, chosen with seed 0, 4\,s each. No retraining. Synthetic numbers use the
+three subjects of the main tables. Tears fall, by less than on the sampled motions from the prior.
+
+\begin{table}[!tbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Tear rate (\%) on the 20 AMASS sequences, and on the sampled motions from the prior.}\label{tab:amass}
+\begin{tabular}{llccc}\toprule
+Data & Variant & AMASS & sampled & B0 / variant\\\midrule
+Synthetic & B0 & 2.00 & 1.54 & \\
+Synthetic & A3 & 0.46 & 0.28 & $4.3\times$\\
+Synthetic & A6 & 0.47 & 0.28 & $4.2\times$\\
+Synthetic & \fm & 0.51 & 0.25 & $4.0\times$\\
+People-Snapshot & B0 & 2.45 & 1.99 & \\
+People-Snapshot & A3 & 0.46 & 0.32 & $5.3\times$\\
+People-Snapshot & \fm & 0.45 & 0.24 & $5.4\times$\\
+Original fits & B0 & 1.73 & 1.38 & \\
+Original fits & A6 & 0.53 & 0.34 & $3.3\times$\\\bottomrule
+\end{tabular}\end{table}
+
+The ratio is B0 divided by the variant, on AMASS. \fm\ was not trained on the original pose fits. Holes stay under
+0.6\% on every row, and median drift falls for every variant that uses $\mathcal L_\mathrm{iso}$.
+
+\subsection{Renders at Twisted Joints and Held-Out Motions}
+\Cref{fig:ta2full} adds DQS (A4) to Fig.~3 of the main report. The frame is the one where B0 tears most, and the view
+is the one of eight where B0's tear map has the most red pixels. The real subject is the one with the largest such
+tear rate. \Cref{fig:ta2joints,fig:ta2real,fig:ta2zoom} give the other joints and angles, the other real subjects, and
+the zoom onto the region where B0 tears. That zoom lands on the arm against the torso, where neighbours separate for
+every method, which is why the full-body view is the one in the report.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.92\textwidth]{figs/fig_ta2.pdf}
+\caption{Baseline, DQS and \fm. Red: a neighbour pair stretched over 50\%. Volume maps: $|\det M|$, shared scale.
+The SMPL surface pinches at a $180^\circ$ twist as well.}\label{fig:ta2full}
+\end{figure*}
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{figs/fig_ta2_l_elbow.pdf}\\[1mm]
+\includegraphics[width=\textwidth]{figs/fig_ta2_l_shoulder.pdf}\\[1mm]
+\includegraphics[width=\textwidth]{figs/fig_ta2_l_knee.pdf}
+\caption{Elbow, shoulder and knee at $90^\circ$, $135^\circ$ and $180^\circ$, including the learned blend (A6) and
+the fixed blend without the tolerance (A6f).}\label{fig:ta2joints}
+\end{figure*}
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.78\textwidth]{figs/fig_ta2_real.pdf}
+\caption{The held-out frame where B0 tears most, for every People-Snapshot subject.}\label{fig:ta2real}
+\end{figure*}
+\begin{figure}[!tbp]\centering
+\includegraphics[width=\linewidth]{figs/fig_ta2_zoom.pdf}
+\caption{Zoom on the Gaussians B0 tears in that frame. The arm lies against the torso, and every method tears
+there.}\label{fig:ta2zoom}
+\end{figure}
 
 \end{document}

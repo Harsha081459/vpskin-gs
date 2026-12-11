@@ -113,7 +113,24 @@ s.groupby("variant").agg(["mean", "std"]).round(3)"""),
 Held-out frame where the baseline tears most (top) and a 180° elbow twist (bottom). The change is geometric and hard to
 see: the images look almost alike."""),
     CODE("""display(Image(os.path.join(ROOT, "results", "readme", "avatars.png"), width=760))"""),
-    MD("""## 6. The volume formula, checked numerically
+    MD("""## 6. Checks requested after the study
+
+`results/ta/all_runs.csv` holds the later runs. Learning β counts only if A6 has a lower joint Chamfer than A6f
+(β fixed at 0.5) on all 3 original subjects and on at least 2 of 3 new ones. A6 rows tagged `-lab` are the re-run on
+the same GPU as A6f, and those are the ones compared. The clothed CAPE subject is kept out of the mean."""),
+    CODE("""ta = pd.read_csv(os.path.join(ROOT, "results", "ta", "all_runs.csv"))
+ta = ta[(ta.dataset == "synthetic") & (ta.seed == 0) & ~ta.subject.str.startswith("cape")]
+lab = ta[ta.tag == "-lab"]
+base = ta[ta.tag.isna() & ~ta.exp.isin(lab.exp.str.replace("-lab", "", regex=False))]
+use = pd.concat([base, lab.assign(tag=pd.NA)])
+rows = []
+for s, g in use[use.variant.isin(["A6", "A6f"])].groupby("subject"):
+    j = g.set_index("variant").E4_joint_chamfer
+    rows.append({"subject": s, "A6": j.get("A6"), "A6f": j.get("A6f"), "A6 lower": j.get("A6") < j.get("A6f")})
+t = pd.DataFrame(rows).sort_values("subject")
+print(f"A6 lower on {int(t['A6 lower'].sum())} of {len(t)} subjects")
+t.round(3)"""),
+    MD("""## 7. The volume formula, checked numerically
 
 Linear blend skinning scales the volume of a Gaussian between two bones at angle θ by
 $1-2w(1-w)(1-\\cos\\theta)$. Dual-quaternion skinning keeps it at 1. This uses the repository's own skinning code."""),

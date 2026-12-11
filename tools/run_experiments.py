@@ -41,9 +41,15 @@ VARIANTS = {   # id: (skin_mode, reg_poses, use_iso, use_vol)
     "A3p": ("lbs",     "amass",       True,  False),   # A3 with part-aware isometry
     "A6p": ("blend",   "amass",       True,  True),    # full method, part-aware isometry
     "A3t": ("lbs",     "amass",       True,  False),   # A3, isometry ignores stretch below 20% (tolerance fixed before its first run)
+    # post hoc (added 2026-12-10 for the TA's question 3: is learning beta needed?)
+    "A6f": ("blend",   "amass",       True,  True),    # A6 with beta fixed at 0.5 (TA question 3)
+    "A6t": ("blend",   "amass",       True,  True),    # A6 with the 20% tolerance
+    "A6ft": ("blend",  "amass",       True,  True),    # fixed beta and tolerance
 }
-POST_HOC = ("A3v", "A3p", "A6p", "A3t")
-VARIANT_ARGS = {"A3p": "--reg_part_aware", "A6p": "--reg_part_aware", "A3t": "--reg_iso_tol 0.2"}
+POST_HOC = ("A3v", "A3p", "A6p", "A3t", "A6f", "A6t", "A6ft")
+# beta_lr 0: the blend field starts at exactly beta = 0.5 (zero output weights and bias) and never moves
+VARIANT_ARGS = {"A3p": "--reg_part_aware", "A6p": "--reg_part_aware", "A3t": "--reg_iso_tol 0.2",
+                "A6f": "--beta_lr 0", "A6t": "--reg_iso_tol 0.2", "A6ft": "--beta_lr 0 --reg_iso_tol 0.2"}
 
 DATASETS = {
     "zju": {"subjects": ["my_377", "my_386", "my_387", "my_392", "my_393", "my_394"],
@@ -125,6 +131,7 @@ def main():
     ap.add_argument("--sweep", action="store_true", help="sensitivity sweep of A6 on synthetic validation")
     ap.add_argument("--iso_scale", type=float, default=1.0,
                     help="post hoc: scale lambda_iso and lambda_vol; runs get the tag -iso<scale>")
+    ap.add_argument("--tag", default="", help="suffix for the run name, e.g. -lab for a re-run on other hardware")
     ap.add_argument("--dry_run", action="store_true")
     a = ap.parse_args()
     variants = [v for v in VARIANTS if v not in POST_HOC] if a.variants == ["all"] else a.variants   # all = the pre-registered 9
@@ -145,9 +152,9 @@ def main():
     for ds in a.datasets:
         subs = a.subjects or DATASETS[ds]["subjects"]
         for subj, vid, seed in itertools.product(subs, variants, a.seeds):
-            tag = "" if a.iso_scale == 1.0 else f"-iso{a.iso_scale:g}"
+            tag = ("" if a.iso_scale == 1.0 else f"-iso{a.iso_scale:g}") + a.tag
             if not run_one(ds, subj, vid, seed, a, li=LAMBDA_ISO * a.iso_scale, lv=LAMBDA_VOL * a.iso_scale, tag=tag):
-                fails.append(f"{ds}/{vid}_{subj}_s{seed}")
+                fails.append(f"{ds}/{vid}{tag}_{subj}_s{seed}")
     print("failures:", fails or "none")
     sys.exit(1 if fails else 0)
 

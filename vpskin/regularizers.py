@@ -87,6 +87,15 @@ def drift_stats(xyz_posed: torch.Tensor, edges: torch.Tensor, rest: torch.Tensor
 
 
 @torch.no_grad()
+def torn_points(xyz_posed: torch.Tensor, edges: torch.Tensor, rest: torch.Tensor, tear: float = 0.5) -> torch.Tensor:
+    """(N,) bool: the point ends at least one edge that counts as torn in drift_stats (same stretch, same threshold)."""
+    bad = edges[_rel_stretch(xyz_posed, edges, rest).abs() > tear]
+    m = torch.zeros(xyz_posed.shape[0], dtype=torch.bool, device=xyz_posed.device)
+    m[bad.reshape(-1)] = True
+    return m
+
+
+@torch.no_grad()
 def part_volume_ratio(opacity: torch.Tensor, scales: torch.Tensor, M_cov: torch.Tensor,
                       part: torch.Tensor, n_parts: int):
     """E5 metric: per-part opacity-weighted Gaussian volume ratio, posed / canonical.

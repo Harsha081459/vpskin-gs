@@ -1,0 +1,18 @@
+{
+ "final": "A6ft",
+ "methods": [
+  "B0",
+  "A4",
+  "A6ft"
+ ],
+ "real_subject": "psr_male-4-casual",
+ "view_synthetic": 3,
+ "view_real": 5,
+ "real_rule": "largest B0 tear rate in its worst held-out frame",
+ "view_rule": "of 8 full-body views, the one with the most red pixels in B0's tear map",
+ "worst_frame_synthetic": {
+  "motion": "gmm_test_17",
+  "frame": 116,
+  "B0_tear": 0.030980106443166733
+ }
+}

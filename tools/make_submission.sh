@@ -2,12 +2,21 @@
 # Build the course submission zip from the committed repo (git archive: tracked files only, so no SMPL, prior,
 # People-Snapshot or Anim-NeRF data can end up in it).
 #   bash tools/make_submission.sh            -> ../submission/VPSkin_PS2_submission.zip
+#   bash tools/make_submission.sh --worktree -> same, from the uncommitted working tree (a preview, not for handing in)
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$REPO/../submission"; NAME="VPSkin_PS2_submission"
 cd "$REPO"
-[ -z "$(git status --porcelain -- . ':!output' ':!data')" ] || { echo "commit first: working tree is dirty"; git status --short; exit 1; }
 STAGE="$(mktemp -d)"; mkdir -p "$STAGE/$NAME" "$OUT"
-git archive --format=tar --prefix="$NAME/code/" HEAD | tar -x -C "$STAGE"
+if [ "${1:-}" = "--worktree" ]; then
+  COMMIT="$(git rev-parse --short HEAD) plus uncommitted changes"
+  mkdir -p "$STAGE/$NAME/code"
+  git ls-files -co --exclude-standard -- . ':!output' ':!data' | while IFS= read -r f; do [ -f "$f" ] && echo "$f"; done \
+    | tar -cf - -T - | tar -x -C "$STAGE/$NAME/code"
+else
+  [ -z "$(git status --porcelain -- . ':!output' ':!data')" ] || { echo "commit first: working tree is dirty"; git status --short; exit 1; }
+  COMMIT="$(git rev-parse --short HEAD)"
+  git archive --format=tar --prefix="$NAME/code/" HEAD | tar -x -C "$STAGE"
+fi
 cp report/report.pdf "$STAGE/$NAME/VPSkin_report.pdf"
 cp report/supplement.pdf "$STAGE/$NAME/VPSkin_supplement.pdf"
 cp notebooks/vpskin_kaggle.ipynb "$STAGE/$NAME/"
@@ -21,7 +30,7 @@ Team: Harsha Vardhan D (BT2024106), Vishal Sriram K (BT2024036), IIIT Bangalore.
 |---|---|
 | Report (PDF, 5 pages incl. references) | \`VPSkin_report.pdf\` |
 | Supplementary material (PDF) | \`VPSkin_supplement.pdf\` (also \`report/supplement.pdf\` in the repo) |
-| GitHub repo | https://github.com/Harsha081459/vpskin-gs (branch \`vpskin\`, commit $(git rev-parse --short HEAD)) |
+| GitHub repo | https://github.com/Harsha081459/vpskin-gs (branch \`vpskin\`, commit $COMMIT) |
 | Kaggle/Colab notebook | \`vpskin_kaggle.ipynb\` |
 | Code snapshot | \`code/\` (same commit as above) |
 | Results (tables, per-run CSV, cost log, figures) | \`results/\` |
